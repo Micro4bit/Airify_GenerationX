@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="th">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>การรับสัมผัสฝุ่น · Airify</title
+  ><link rel="stylesheet" href="/style.css" />
+  <header class="user">
+    <div class="brand">Airify</div>
+    <span class="badge">ข้อมูลจำลอง</span>
+  </header>
+  <main class="user">
+    <p class="kicker">PM2.5 / PERSONAL EXPOSURE</p>
+    <h1>ประเมินการรับสัมผัสฝุ่น</h1>
+    <p class="meta" id="status" role="status">กำลังโหลดข้อมูล…</p>
+    <div class="grid">
+      <section>
+        <form>
+          <label>ตำแหน่งตัวอย่าง<select id="place" required></select></label>
+          <label
+            >น้ำหนักตัว (กก.)<input
+              type="number"
+              id="kg"
+              value="70"
+              min="0.1"
+              step="any"
+              required
+          /></label>
+          <label
+            >เวลาที่อยู่ในพื้นที่ต่อวัน (ชั่วโมง)<input
+              type="number"
+              id="hours"
+              value="1"
+              min="0.01"
+              max="24"
+              step="any"
+              required
+          /></label>
+          <label
+            >อัตราการหายใจ (ม³/ชั่วโมง)<input
+              type="number"
+              id="rate"
+              value="0.5"
+              min="0.01"
+              step="any"
+              required
+          /></label>
+          <button disabled>คำนวณ ADD</button>
+        </form>
+      </section>
+      <section class="tinted">
+        <h2>ปริมาณรับสัมผัสเฉลี่ยต่อวัน</h2>
+        <output id="result" aria-live="polite">—</output>
+        <p>µg/kg/day</p>
+        <p class="note" id="summary"></p>
+        <p class="meta">
+          ตัวอย่างนี้สมมติว่าความเข้มข้นของชั่วโมงที่เลือกคงที่ตลอดช่วงสัมผัสและเกิดซ้ำทุกวันตลอด 365
+          วัน คิดเฉพาะช่วงเวลาที่ระบุ
+        </p>
+        <p class="meta note">ใช้เพื่อทดสอบระบบเท่านั้น ข้อมูลส่วนตัวคำนวณในอุปกรณ์ของคุณ</p>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="/app.js"></script>
+</html>

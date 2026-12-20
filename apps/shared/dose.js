@@ -1,0 +1,19 @@
+// One repeated exposure interval per exposure day, mass in µg.
+export function add(c, rate, hours, daysPerYear, years, averagingDays, kg) {
+  if (
+    ![c, rate, hours, daysPerYear, years, averagingDays, kg].every(
+      Number.isFinite,
+    ) ||
+    c < 0 ||
+    rate <= 0 ||
+    hours <= 0 ||
+    hours > 24 ||
+    daysPerYear <= 0 ||
+    daysPerYear > 365 ||
+    years <= 0 ||
+    averagingDays <= 0 ||
+    kg <= 0
+  )
+    throw RangeError('Invalid scenario')
+  return (c * rate * hours * daysPerYear * years) / (kg * averagingDays)
+}

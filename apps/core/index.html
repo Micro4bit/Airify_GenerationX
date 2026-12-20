@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="th">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>CoreEngine · Airify</title
+  ><link rel="stylesheet" href="/style.css" />
+  <header>
+    <div class="brand">Airify / CoreEngine</div>
+    <span class="badge">ข้อมูลจำลอง</span>
+  </header>
+  <main>
+    <p class="kicker">01 / CORE ENGINE</p>
+    <h1>ตรวจสอบพื้นที่คำนวณ</h1>
+    <p id="status" class="meta" role="status">กำลังโหลดข้อมูล…</p>
+    <div class="grid">
+      <section class="tinted">
+        <div class="row">
+          <h2>สามเหลี่ยมสถานี</h2>
+          <small>10 × 8 กม.</small>
+        </div>
+        <svg
+          viewBox="-320 -480 10640 8960"
+          role="img"
+          aria-label="สถานี A B C และจุดอ้างอิง D ใกล้ผู้ใช้"
+          id="plot"
+        ></svg>
+        <div class="key">
+          <span>▲ สถานี A B C</span><span>◆ Anchor D</span><span>◎ ผู้ใช้</span>
+        </div>
+      </section>
+      <section>
+        <label>จุดทดสอบ<select id="place"></select></label>
+        <p class="meta">PM2.5 ที่จุดผู้ใช้ · µg/m³</p>
+        <output id="value">—</output>
+        <dl id="metrics"></dl>
+        <p id="detail" class="meta"></p>
+        <button id="toggle" aria-pressed="false">แสดงชั้นความเข้มข้น</button>
+      </section>
+    </div>
+    <p class="meta note">
+      IDW · สีเข้มหมายถึงค่าฝุ่นสูงขึ้นในสามเหลี่ยมนี้ ระยะระหว่างศูนย์กลางช่อง 1 กม. ค่าที่ D
+      ใช้ตรวจสอบเท่านั้น
+    </p>
+  </main>
+  <script type="module" src="/app.js"></script>
+</html>

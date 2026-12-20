@@ -1,21 +1,42 @@
-# Airify GenerationX
+# Airify GenerationX · AFGX 0.1
 
-Scientific and technical knowledge foundation for the next generation of Airify — Personal PM2.5 Exposure Intelligence Platform.
+Baseline สำหรับรันในเครื่องด้วยข้อมูลจำลอง 1 ชั่วโมง มี CoreEngine สำหรับตรวจสอบการคำนวณ และ User สำหรับทดลอง ADD แยกกัน
 
-## เริ่มอ่าน
+## เริ่มใช้งาน
 
-[Scientific & Technical Foundation (ภาษาไทย)](docs/SCIENTIFIC_TECHNICAL_FOUNDATION.md)
+ใช้ Node.js 22 ขึ้นไปพร้อม npm ไม่มี dependency ภายนอก รันจาก root ของ repo
 
-เอกสารนี้อธิบายแนวคิดทางวิทยาศาสตร์ คณิตศาสตร์ สถิติ ฟิสิกส์ Machine Learning และระบบ Exposure ตั้งแต่ Input → Processing → Output พร้อมสมการ ค่ากำหนด เหตุผล ข้อจำกัดและ Source Code references.
+```sh
+git clone https://github.com/Micro4bit/Airify_GenerationX.git
+cd Airify_GenerationX
+npm test
+npm start
+```
 
-## Scope
+| เปิดในเบราว์เซอร์ | สิ่งที่ลองได้ |
+|---|---|
+| [CoreEngine](http://127.0.0.1:4100/) | เลือกจุดทดสอบ ดูสามเหลี่ยม ABC, Anchor D และค่าคลาดเคลื่อน เปิดชั้นความเข้มข้นได้ |
+| [User](http://127.0.0.1:4200/) | เลือกจุดเดียวกัน ปรับน้ำหนัก เวลา อัตราหายใจ แล้วดู ADD จำลอง |
 
-- Data Foundation and Geographic Mathematics
-- IDW, Wind-IDW, Advection–Diffusion, Adaptive Sector Kernel
-- Triangle Selection, Validation, Confidence, Uncertainty, Explainability
-- Original COM1 ML research vs proposed Physics-as-Features XGBoost
-- Exposure and application architecture
+![CoreEngine](docs/core.png)
+![User](docs/user.png)
 
-This repository currently contains documentation only. It does not contain a trained model, validated scientific performance, or a deployable GenerationX application. Proposed changes are not approved architecture decisions.
+## ทดสอบรอบใหม่
 
-Public source baseline: [Micro4bit/Airify — f8a80f3](https://github.com/Micro4bit/Airify/tree/f8a80f355df474e18df83dd6761623a41fb0d532).
+ครั้งแรกระบบสร้าง data/snapshot.json จาก fixtures/hour.json ให้อัตโนมัติ ใช้ผู้เขียนไฟล์เพียงหนึ่งตัว คัดลอกไฟล์ตัวอย่างเป็น data/next.json เปลี่ยน observedAt เป็นชั่วโมงถัดไปและแก้ pm25 แล้วรันในอีก terminal
+
+```sh
+node engine/publish.js data/next.json
+npm run smoke
+```
+
+หลังเขียนไฟล์สำเร็จ server อ่านใหม่ภายในประมาณ 1 วินาที หน้าเว็บตรวจทุก 60 วินาที โดย User API มี cache 30 วินาที รัน npm run smoke ได้แยกอิสระเพื่อทดสอบ GET 10,000 ครั้ง โดยทำพร้อมกัน 50 คำขอในเครื่อง
+
+## ขอบเขต
+
+- ยังไม่เชื่อม Air4Thai, GPS, scheduler หรือระบบ production หน่วยพิกัดจำลองคือเมตร
+- ใช้ IDW กับ 3 สถานีเท่านั้น D อยู่ภายในและมีไว้ตรวจสอบเท่านั้น ผล ADD เป็นสถานการณ์สมมติ
+- [สถาปัตยกรรมและรายงานการเปลี่ยนแปลง](docs/BASELINE.md)
+- [ข้อตกลงของ AI Local](AGENTS.md) · [งานแรก](docs/LOCAL-001.md) · [Design](DESIGN.md)
+- [Scientific & Technical Foundation ฉบับเดิม](docs/SCIENTIFIC_TECHNICAL_FOUNDATION.md) ครอบคลุม IDW, Wind-IDW, ADE, Adaptive Kernel, การตรวจสอบ, ML และ Exposure
+- [Source เดิมของ Airify](https://github.com/Micro4bit/Airify/tree/f8a80f355df474e18df83dd6761623a41fb0d532)

@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { createHash } from 'node:crypto'
 import { readFileSync, watchFile, existsSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
+import { validateSnapshot } from './apps/shared/snapshot.js'
 import { publicView } from './engine/core.js'
 import { publish } from './engine/publish.js'
 
@@ -10,6 +11,10 @@ export function endpoint(app, getSnapshot) {
     ['/', ['text/html', readFileSync('apps/' + app + '/index.html')]],
     ['/app.js', ['text/javascript', readFileSync('apps/' + app + '/app.js')]],
     ['/style.css', ['text/css', readFileSync('apps/shared/style.css')]],
+    [
+      '/snapshot.js',
+      ['text/javascript', readFileSync('apps/shared/snapshot.js')],
+    ],
     ['/dose.js', ['text/javascript', readFileSync('apps/shared/dose.js')]],
   ])
   return createServer((req, res) => {
@@ -47,7 +52,10 @@ function encode(value) {
 }
 
 export function prepare(snapshot) {
-  return { user: encode(publicView(snapshot)), core: encode(snapshot) }
+  return {
+    user: encode(validateSnapshot(publicView(snapshot))),
+    core: encode(snapshot),
+  }
 }
 
 if (pathToFileURL(process.argv[1]).href === import.meta.url) {

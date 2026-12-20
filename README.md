@@ -1,10 +1,10 @@
-# Airify GenerationX · AFGX 0.1
+# Airify GenerationX · AFGX 0.2
 
 Baseline สำหรับรันในเครื่องด้วยข้อมูลจำลอง 1 ชั่วโมง มี CoreEngine สำหรับตรวจสอบการคำนวณ และ User สำหรับทดลอง ADD แยกกัน
 
 ## เริ่มใช้งาน
 
-ใช้ Node.js 22 ขึ้นไปพร้อม npm ไม่มี dependency ภายนอก รันจาก root ของ repo
+ใช้ Node.js 22 ขึ้นไปพร้อม npm สำหรับเว็บไม่ต้องติดตั้ง dependency เพิ่ม รันจาก root ของ repo
 
 ```sh
 git clone https://github.com/Micro4bit/Airify_GenerationX.git
@@ -19,7 +19,21 @@ npm start
 | [User](http://127.0.0.1:4200/) | เลือกจุดเดียวกัน ปรับน้ำหนัก เวลา อัตราหายใจ แล้วดู ADD จำลอง |
 
 ![CoreEngine](docs/core.png)
-![User](docs/user.png)
+![Desktop Web](docs/user-1440.png)
+
+[ดู Mobile Web](docs/user-390.png) · [การเปลี่ยนแปลงรุ่น 0.2](docs/PILOT-02.md) · [งานถัดไปสำหรับ AI Local](docs/LOCAL-002.md)
+
+## แอป iOS และ Android
+
+ทดสอบด้วย Node.js 24 โครง Expo ใช้ข้อมูลสาธารณะจำลองที่บรรจุในแอป แยก dependency ออกจากเว็บ
+
+```sh
+npm ci --prefix apps/mobile
+npm run mobile:check
+npm run mobile
+```
+
+mobile:check ตรวจ TypeScript และ export JavaScript bundle ทั้ง iOS และ Android การติดตั้งบนอุปกรณ์และการลงนามเป็นงานแยก ใช้ npm run demo:export เพื่อสร้าง demo.json ใหม่เมื่อเปลี่ยน fixtures/hour.json
 
 ## ทดสอบรอบใหม่
 
@@ -30,13 +44,13 @@ node engine/publish.js data/next.json
 npm run smoke
 ```
 
-หลังเขียนไฟล์สำเร็จ server อ่านใหม่ภายในประมาณ 1 วินาที หน้าเว็บตรวจทุก 60 วินาที โดย User API มี cache 30 วินาที รัน npm run smoke ได้แยกอิสระเพื่อทดสอบ GET 10,000 ครั้ง โดยทำพร้อมกัน 50 คำขอในเครื่อง
+หลังเขียนไฟล์สำเร็จ server อ่านใหม่ภายในประมาณ 1 วินาที Core ตรวจทุก 60 วินาที ส่วน User กดอัปเดตหรือกลับเข้าหน้าเว็บเพื่อโหลดผล โดย User API มี cache 30 วินาที รัน npm run smoke ได้แยกอิสระเพื่อทดสอบ GET 10,000 ครั้ง โดยทำพร้อมกัน 50 คำขอในเครื่อง
 
 ## ขอบเขต
 
 - ยังไม่เชื่อม Air4Thai, GPS, scheduler หรือระบบ production หน่วยพิกัดจำลองคือเมตร
 - ใช้ IDW กับ 3 สถานีเท่านั้น D อยู่ภายในและมีไว้ตรวจสอบเท่านั้น ผล ADD เป็นสถานการณ์สมมติ
 - [สถาปัตยกรรมและรายงานการเปลี่ยนแปลง](docs/BASELINE.md)
-- [ข้อตกลงของ AI Local](AGENTS.md) · [งานแรก](docs/LOCAL-001.md) · [Design](DESIGN.md)
+- [ข้อตกลงของ AI Local](AGENTS.md) · [งานด้านข้อมูล](docs/LOCAL-001.md) · [Design](DESIGN.md)
 - [Scientific & Technical Foundation ฉบับเดิม](docs/SCIENTIFIC_TECHNICAL_FOUNDATION.md) ครอบคลุม IDW, Wind-IDW, ADE, Adaptive Kernel, การตรวจสอบ, ML และ Exposure
 - [Source เดิมของ Airify](https://github.com/Micro4bit/Airify/tree/f8a80f355df474e18df83dd6761623a41fb0d532)

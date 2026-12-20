@@ -1,0 +1,9 @@
+{
+  "expo": {
+    "name": "Airify",
+    "slug": "airify-generationx",
+    "version": "0.2.0",
+    "userInterfaceStyle": "light",
+    "platforms": ["android", "ios"]
+  }
+}

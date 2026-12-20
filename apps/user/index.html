@@ -13,11 +13,17 @@
   <main class="user">
     <p class="kicker">PM2.5 / PERSONAL EXPOSURE</p>
     <h1>ประเมินการรับสัมผัสฝุ่น</h1>
-    <p class="meta" id="status" role="status">กำลังโหลดข้อมูล…</p>
+    <div class="freshness">
+      <p class="meta" id="status" role="status">กำลังโหลดข้อมูล…</p>
+      <button id="reload">อัปเดตข้อมูล</button>
+    </div>
     <div class="grid">
-      <section>
-        <form>
-          <label>ตำแหน่งตัวอย่าง<select id="place" required></select></label>
+      <section class="parameters">
+        <button id="edit" aria-controls="inputs" aria-expanded="false">
+          ปรับข้อมูลการรับสัมผัส
+        </button>
+        <form id="inputs">
+          <h2>ข้อมูลการรับสัมผัส</h2>
           <label
             >น้ำหนักตัว (กก.)<input
               type="number"
@@ -50,10 +56,12 @@
         </form>
       </section>
       <section class="tinted">
+        <label>ตำแหน่งตัวอย่าง<select id="place" required></select></label>
+        <p class="meta" id="summary"></p>
         <h2>ปริมาณรับสัมผัสเฉลี่ยต่อวัน</h2>
         <output id="result" aria-live="polite">—</output>
         <p>µg/kg/day</p>
-        <p class="note" id="summary"></p>
+        <p class="note" id="scenario"></p>
         <p class="meta">
           ตัวอย่างนี้สมมติว่าความเข้มข้นของชั่วโมงที่เลือกคงที่ตลอดช่วงสัมผัสและเกิดซ้ำทุกวันตลอด 365
           วัน คิดเฉพาะช่วงเวลาที่ระบุ

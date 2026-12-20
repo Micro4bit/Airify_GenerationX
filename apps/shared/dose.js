@@ -17,3 +17,8 @@ export function add(c, rate, hours, daysPerYear, years, averagingDays, kg) {
     throw RangeError('Invalid scenario')
   return (c * rate * hours * daysPerYear * years) / (kg * averagingDays)
 }
+
+// One identical interval each day for one year. Demo only.
+export function annualScenario(pm25, rate, hours, kg) {
+  return add(pm25, rate, hours, 365, 1, 365, kg)
+}

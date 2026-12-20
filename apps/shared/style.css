@@ -223,3 +223,70 @@ svg {
     font-size: 12px;
   }
 }
+
+#summary {
+  margin: 0 0 22px;
+  color: var(--pressed);
+  font-size: 18px;
+}
+#edit {
+  display: none;
+}
+.freshness {
+  display: flex;
+  align-items: center;
+  gap: 4px 16px;
+  flex-wrap: wrap;
+}
+#reload {
+  background: transparent;
+  color: var(--pressed);
+  padding: 0;
+  width: auto;
+  min-height: 40px;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.user #result {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .user .grid {
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .user .tinted {
+    grid-row: 1;
+  }
+  #edit {
+    display: block;
+  }
+  #edit[aria-expanded='false'] + form {
+    display: none;
+  }
+  #edit[aria-expanded='true'] {
+    margin-bottom: 16px;
+    background: var(--wash);
+    color: var(--pressed);
+    border: 1px solid var(--soft);
+  }
+  #edit[aria-expanded='true']::after {
+    content: '  −';
+  }
+  .user input,
+  .user select {
+    font-size: 16px;
+  }
+  .user .parameters {
+    border: none;
+    padding: 0;
+  }
+  .user .parameters h2 {
+    display: none;
+  }
+}

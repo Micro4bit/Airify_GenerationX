@@ -231,3 +231,24 @@
   font-size: 13px;
   margin: 0;
 }
+
+#coords:empty {
+  display: none;
+}
+#coords {
+  margin: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.map .row {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+@media (max-width: 380px) {
+  #region {
+    font-size: 16px;
+  }
+  .user-nav {
+    flex-wrap: wrap;
+  }
+}

@@ -12,7 +12,7 @@
     <header class="user">
       <a class="brand" href="/">Airify</a>
       <nav class="user-nav" aria-label="เมนูหลัก">
-        <span class="badge" id="source">ข้อมูลจำลอง</span>
+        <span class="badge" id="source">กำลังตรวจสอบ</span>
         <a id="account-link" href="/account">บัญชี</a>
       </nav>
     </header>
@@ -31,7 +31,7 @@
       <div class="grid">
         <section class="map">
           <div class="row">
-            <h2>แผนที่ความเข้มข้น</h2>
+            <h2 id="region">แผนที่ความเข้มข้น</h2>
             <span class="badge">1 กม.</span>
           </div>
           <svg
@@ -51,6 +51,7 @@
         </section>
         <section class="tinted">
           <label>ตำแหน่งประเมิน<select id="place" required></select></label>
+          <p class="meta" id="coords"></p>
           <button type="button" id="locate" class="link-action" hidden>
             เลือกช่องใกล้ตำแหน่งของฉัน
           </button>

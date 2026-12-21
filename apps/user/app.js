@@ -18,6 +18,12 @@ const time = (value) =>
     timeZone: 'Asia/Bangkok',
   }).format(new Date(value))
 function choose(id) {
+  if (source === 'air4thai' && id == null && data) {
+    const distance = (p) => Math.hypot(p.x - 5000, p.y - 4000)
+    id = data.results
+      .filter((p) => p.status === 'ok')
+      .sort((a, b) => distance(a) - distance(b))[0]?.id
+  }
   place.selectedIndex = selectedIndex(data?.results || [], id)
   chosen = id ?? (place.value || null)
   render()
@@ -80,6 +86,10 @@ function render() {
   document.dispatchEvent(new Event('airify:area-changed'))
   const r = data?.results[place.selectedIndex]
   const ok = !stale && !unavailable && r?.status === 'ok'
+  $('coords').textContent =
+    source === 'air4thai' && r
+      ? 'ศูนย์กลางช่อง · ' + r.lat.toFixed(4) + '° N, ' + r.lon.toFixed(4) + '° E'
+      : ''
   $('scenario').textContent = ''
   $('pm').textContent = ok ? r.pm25.toFixed(2) : '—'
   $('result').textContent = '—'
@@ -158,22 +168,29 @@ async function checkSource() {
     const res = await read('/api/v2/status')
     if (!res.ok) return
     const state = await res.json()
-    $('sources').hidden = !state.enabled
+    $('sources').hidden = !state.enabled && source === 'simulation'
     $('live-status').textContent = state.observedAt
       ? 'รอบ Air4Thai ' + time(state.observedAt)
       : 'ยังไม่มีรอบ Air4Thai ที่ผ่านการตรวจ'
     $('source-toggle').disabled = source === 'simulation' && !state.observedAt
+    return state
   } catch {
     /* The current snapshot remains usable without the source selector. */
   }
 }
-$('source-toggle').onclick = () => {
-  if ($('reload').disabled) return
-  source = source === 'simulation' ? 'air4thai' : 'simulation'
+let warmup
+function setSource(next) {
+  clearTimeout(warmup)
+  source = next
+  $('sources').hidden = false
+  $('source-toggle').disabled = false
+  $('live-status').hidden = source === 'air4thai'
+  $('region').textContent =
+    source === 'air4thai' ? 'กรุงเทพฯ · 10 × 8 กม.' : 'แผนที่ความเข้มข้น'
   $('source').textContent =
     source === 'simulation' ? 'ข้อมูลจำลอง' : 'Air4Thai · ค่าประมาณ'
   $('source-toggle').textContent =
-    source === 'simulation' ? 'ดูข้อมูล Air4Thai' : 'กลับไปข้อมูลจำลอง'
+    source === 'simulation' ? 'ดูข้อมูล Air4Thai' : 'ดูข้อมูลจำลอง'
   chosen = null
   data = null
   stale = false
@@ -186,6 +203,10 @@ $('source-toggle').onclick = () => {
       : 'กรุงเทพฯ 10 × 8 กม. · ทิศเหนืออยู่ด้านบน ระยะระหว่างศูนย์กลาง 1 กม. เลือกจาก GPS โดยประมาณบนอุปกรณ์ ช่องสีเทายังไม่มีข้อมูลรองรับ'
   $('status').textContent = 'กำลังโหลด…'
   render()
+}
+$('source-toggle').onclick = () => {
+  if ($('reload').disabled) return
+  setSource(source === 'simulation' ? 'air4thai' : 'simulation')
   load()
 }
 function updateAge() {
@@ -198,13 +219,30 @@ function updateAge() {
     render()
   }
 }
-async function load() {
+async function load(initial = false) {
   if ($('reload').disabled) return
   $('reload').disabled = true
-  void checkSource()
+  if (initial) {
+    const state = await checkSource()
+    const preference = new URLSearchParams(location.search).get('source')
+    if (
+      preference === 'air4thai' ||
+      (state?.enabled && preference !== 'simulation')
+    )
+      setSource('air4thai')
+    else $('source').textContent = 'ข้อมูลจำลอง'
+  } else void checkSource()
   try {
     const res = await read('/api/v2/areas?source=' + source)
-    if (!res.ok) throw Error()
+    if (!res.ok) {
+      if (res.status === 503 && initial && source === 'air4thai') {
+        $('status').textContent =
+          'กำลังรอข้อมูลจาก Air4Thai · จะตรวจอีกครั้งใน 15 วินาที'
+        warmup = setTimeout(() => load(), 15000)
+        return
+      }
+      throw Error()
+    }
     const next = validateAreas(await res.json())
     if (
       next.source !== source ||
@@ -231,14 +269,16 @@ async function load() {
     unavailable = !data
     $('status').textContent = data
       ? 'อัปเดตไม่ได้ · รอบล่าสุด ' + time(data.observedAt)
-      : 'ยังโหลดข้อมูลไม่ได้'
+      : source === 'air4thai'
+        ? 'ยังไม่มีรอบ Air4Thai ที่พร้อมใช้ ลองอัปเดตหรือเลือกข้อมูลจำลอง'
+        : 'ยังโหลดข้อมูลไม่ได้'
     render()
   } finally {
     updateAge()
     $('reload').disabled = false
   }
 }
-load()
+load(true)
 function schedule() {
   const hour = 3600000
   const minute = (Date.now() % hour) / 60000
@@ -255,4 +295,4 @@ setInterval(updateAge, 30000)
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) load()
 })
-$('reload').onclick = load
+$('reload').onclick = () => load()

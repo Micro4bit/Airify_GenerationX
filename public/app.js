@@ -1,9 +1,12 @@
 import { validateAreas, selectedIndex, nearest } from '/areas.js'
 import { annualScenario } from '/dose.js'
+import { basemap, mapXY, hexPoints } from '/basemap.js'
 const $ = (id) => document.getElementById(id)
 const form = $('inputs'),
   place = $('place')
 const svg = 'http://www.w3.org/2000/svg'
+const base = basemap($('map'), $('map-tools'))
+const mapBounds = [-620,-620,11240,9240]
 let data = null,
   chosen = null,
   source = 'simulation',
@@ -31,6 +34,8 @@ function choose(id) {
 function draw() {
   const map = $('map')
   map.replaceChildren()
+  const geo = source === 'air4thai' && Boolean(data) && Boolean(globalThis.geodesic)
+  base.set(geo,mapBounds)
   if (!data || stale || unavailable) {
     $('low').textContent = $('high').textContent = '—'
     return
@@ -46,22 +51,22 @@ function draw() {
   for (const row of cells) {
     const active = row.id === chosen
     const cell = document.createElementNS(svg, 'polygon')
-    const points = Array.from({ length: 6 }, (_, i) => {
-      const a = ((i + 0.5) * Math.PI) / 3
-      return [row.x + 548 * Math.cos(a), 8000 - row.y + 548 * Math.sin(a)]
-    })
+    const points = hexPoints(row,geo,558)
     cell.setAttribute('points', points.join(' '))
     const ok = row.status === 'ok'
     cell.setAttribute('fill', ok ? 'var(--primary)' : 'var(--line)')
     if (ok)
       cell.setAttribute(
         'fill-opacity',
-        0.18 + (0.82 * (row.pm25 - low)) / (high - low || 1),
+        0.16 + (0.57 * (row.pm25 - low)) / (high - low || 1),
       )
     const title = document.createElementNS(svg, 'title')
     title.textContent =
       row.name + ' · ' + (ok ? row.pm25.toFixed(2) + ' µg/m³' : 'ไม่มีข้อมูล')
     cell.append(title)
+    if (geo && !ok) cell.setAttribute('fill-opacity','0.55')
+    cell.setAttribute('stroke', 'white')
+    cell.setAttribute('stroke-width','18')
     if (active) {
       cell.setAttribute('stroke', 'var(--ink)')
       cell.setAttribute('stroke-width', '75')
@@ -72,8 +77,10 @@ function draw() {
   const r = data.results[place.selectedIndex]
   if (r) {
     const pin = document.createElementNS(svg, 'circle')
-    pin.setAttribute('cx', r.x)
-    pin.setAttribute('cy', 8000 - r.y)
+    const [px,py] = mapXY(r,geo)
+    pin.setAttribute('cx', px)
+    pin.setAttribute('cy', py)
+    pin.setAttribute('pointer-events','none')
     pin.setAttribute('r', '180')
     pin.setAttribute('fill', 'var(--ink)')
     pin.setAttribute('stroke', 'white')

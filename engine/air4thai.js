@@ -1,3 +1,4 @@
+import { getStationData } from './air4thai-https.js'
 import { project, calculateAreas } from './areas.js'
 const url = 'https://air4thai.pcd.go.th/services/getNewAQI_JSON.php'
 const number = (value) =>
@@ -77,7 +78,7 @@ export function normalize(raw, now = Date.now()) {
   return { batches, rejected }
 }
 export async function fetchAreas({
-  fetchImpl = fetch,
+  fetchImpl = getStationData,
   now = Date.now(),
   last = 0,
 } = {}) {

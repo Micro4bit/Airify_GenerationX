@@ -37,3 +37,9 @@
 - `npm run smoke` และ `npm run smoke -- --areas` ใช้ localhost อย่างละ 10,000 GET พร้อมกัน 50 คำขอ ไม่พบข้อผิดพลาด
 - `node --test apps/mobile/auth-links.test.mjs` ผ่าน 2 รายการ และ `npm run mobile:check` สร้าง Expo bundle ทั้งสองระบบได้ ยังไม่ทดสอบบนอุปกรณ์จริง ไม่ได้เชื่อมฐานข้อมูลหรือตรวจการส่งอีเมล
 - ขณะทดสอบจากเครื่องพัฒนา `npm run air4thai` ได้ HTTP 503 ยังยืนยันการรับข้อมูลจริงจากเครื่องนี้ไม่ได้
+
+## การตรวจสอบ HTTPS สำหรับ Air4Thai
+
+Render พบ UNABLE_TO_VERIFY_LEAF_SIGNATURE ขณะดึงข้อมูล ไฟล์ `engine/air4thai-https.js` ให้ Node เชื่อมต่ออีกครั้งเฉพาะ URL ทางการเมื่อพบข้อผิดพลาดสายใบรับรองไม่ครบ โดยเสริมใบรับรองตัวกลางสาธารณะจาก `engine/air4thai-intermediates.pem` เฉพาะคำขอนี้ คงการตรวจสอบชื่อเว็บไซต์ วันหมดอายุและสายใบรับรองถึง root ที่เชื่อถือได้ ปิด partial trust และไม่ตาม redirect ไม่มี private key และไม่มีการแก้ trust store ของระบบ
+
+ใบรับรองมาจาก [Let's Encrypt](https://letsencrypt.org/certificates/) รุ่น YE2, Root YE by X2, YR1 และ Root YR by X1 และ [GlobalSign](https://support.globalsign.com/ssl/products/organizationssl/organizationssl-intermediate-certificates) รุ่น GCC R46 OV TLS CA 2025 ตรวจสายทั้งห้าด้วย OpenSSL และชุด root ของ Node 24 แล้ว ทบทวนเมื่อปลายทางหมุนเวียนใบรับรองหรือก่อนกันยายน 2028 หากการตรวจไม่ผ่านจะไม่เผยแพร่รอบใหม่

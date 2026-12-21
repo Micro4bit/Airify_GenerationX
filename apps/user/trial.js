@@ -5,11 +5,22 @@ async function request(action, fields) {
       method: fields ? 'POST' : 'GET',
       headers: { 'Content-Type': 'application/json' },
       cache: 'no-store',
-      signal: AbortSignal.timeout(9000),
+      // A cold start or a PHP relay can outlast a direct snapshot request.
+      signal: AbortSignal.timeout(fields ? 65000 : 22000),
       body: fields ? JSON.stringify(fields) : undefined,
     })
     const result = await response.json()
-    return { ...result, status: response.status }
+    const retry =
+      response.status === 429 ||
+      response.status === 408 ||
+      response.status >= 500
+    return {
+      ...result,
+      status: response.status,
+      ...(retry
+        ? { ok: false, retryAfterMs: response.status === 429 ? 60000 : 15000 }
+        : {}),
+    }
   } catch {
     return {
       ok: false,

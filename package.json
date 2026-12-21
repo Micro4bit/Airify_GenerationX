@@ -18,7 +18,8 @@
     "mobile": "npm --prefix apps/mobile start",
     "mobile:check": "npm --prefix apps/mobile run check && npm --prefix apps/mobile run bundle",
     "start:pilot": "node server.js --pilot",
-    "air4thai": "node scripts/air4thai.js"
+    "air4thai": "node scripts/air4thai.js",
+    "build:hostatom": "node scripts/build-hostatom.js"
   },
   "dependencies": {
     "geographiclib-geodesic": "2.2.0"

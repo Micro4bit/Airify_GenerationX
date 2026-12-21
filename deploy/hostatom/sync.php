@@ -1,0 +1,39 @@
+<?php
+declare(strict_types=1);
+
+namespace AFGX;
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+require __DIR__ . '/gateway.php';
+umask(0077);
+$state = dirname(CACHE);
+if (!is_dir($state) && !mkdir($state, 0700, true) && !is_dir($state)) exit(1);
+$lock = fopen($state . '/sync.lock', 'c');
+if (!$lock) exit(1);
+if (!flock($lock, LOCK_EX | LOCK_NB)) exit(0);
+$now = time();
+[$before] = savedHour(CACHE);
+if ($before === intdiv($now, 3600) * 3600) {
+    echo "Current hour already cached.\n";
+    exit(0);
+}
+foreach ([0, 6, 12] as $delay) {
+    if ($delay > 0) sleep($delay);
+    try {
+        [$code, $body] = upstream(LIVE);
+        if ($code !== 200) {
+            if ($code === 503) continue;
+            break;
+        }
+        $stamp = publishHour(CACHE, $body, time());
+        echo 'Validated snapshot ' . gmdate('c', $stamp) . PHP_EOL;
+        exit(0);
+    } catch (\Throwable $e) {
+        if (!extension_loaded('curl')) break;
+    }
+}
+fwrite(STDERR, "No fresh valid snapshot. Previous hour retained. Check PHP cURL, HTTPS and Render status.\n");
+exit(1);

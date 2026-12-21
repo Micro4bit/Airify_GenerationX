@@ -183,3 +183,58 @@ test('trial sessions require same-origin POST, expire, and logout revokes the co
   clock += 24 * 3600000
   assert.equal((await post('login')).status, 401)
 })
+test('trial favorites belong to a verified owner and are limited to known area IDs', async (t) => {
+  const areas = areaCache(encode)
+  areas.seed(input)
+  const base = await serve(
+    t,
+    endpoint('user', () => null, { areas, auth: { mode: 'trial' } }),
+  )
+  const post = (action, body, cookie = '') =>
+    fetch(base + '/api/trial/' + action, {
+      method: 'POST',
+      headers: { origin: base, 'Content-Type': 'application/json', cookie },
+      body: JSON.stringify(body),
+    })
+  const account = (name) => ({
+    name,
+    password: randomBytes(16).toString('hex'),
+  })
+  const a = account('member_a'),
+    b = account('member_b')
+  const first = await post('signup', a)
+  const cookie = first.headers.get('set-cookie').split(';')[0]
+  const owner = (await first.json()).user.id
+  const payload = { owner, id: 'park', source: 'simulation' }
+  assert.equal((await post('favorite', payload)).status, 401)
+  assert.equal(
+    (await post('favorite', { ...payload, id: 'unknown' }, cookie)).status,
+    400,
+  )
+  assert.equal(
+    (await post('favorite', { ...payload, source: 'air4thai' }, cookie)).status,
+    400,
+  )
+  assert.equal((await post('favorite', payload, cookie)).status, 200)
+  const second = await post('signup', b)
+  assert.deepEqual((await second.json()).user.favorites, {})
+  assert.equal(
+    (
+      await post(
+        'favorite',
+        payload,
+        second.headers.get('set-cookie').split(';')[0],
+      )
+    ).status,
+    401,
+  )
+  await post('logout', {}, cookie)
+  const again = await post('login', a)
+  assert.deepEqual((await again.json()).user.favorites, { simulation: 'park' })
+  const removed = await post(
+    'favorite',
+    { ...payload, id: null },
+    again.headers.get('set-cookie').split(';')[0],
+  )
+  assert.deepEqual((await removed.json()).user.favorites, {})
+})

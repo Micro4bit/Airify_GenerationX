@@ -18,8 +18,8 @@ const time = (value) =>
     timeZone: 'Asia/Bangkok',
   }).format(new Date(value))
 function choose(id) {
-  chosen = id
-  place.selectedIndex = selectedIndex(data?.results || [], chosen)
+  place.selectedIndex = selectedIndex(data?.results || [], id)
+  chosen = id ?? (place.value || null)
   render()
 }
 function draw() {
@@ -76,6 +76,8 @@ function draw() {
   }
 }
 function render() {
+  place.dataset.source = source
+  document.dispatchEvent(new Event('airify:area-changed'))
   const r = data?.results[place.selectedIndex]
   const ok = !stale && !unavailable && r?.status === 'ok'
   $('scenario').textContent = ''
@@ -225,7 +227,6 @@ async function load() {
     )
     $('locate').hidden = source !== 'air4thai'
     choose(chosen)
-    if (chosen === null && place.value) chosen = place.value
   } catch {
     unavailable = !data
     $('status').textContent = data

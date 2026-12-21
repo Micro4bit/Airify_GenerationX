@@ -145,11 +145,81 @@ function notify(message = '', failure = '') {
   error.textContent = failure
 }
 
+const place = byId('place')
+const save = byId('save-area')
+const openSaved = byId('open-area')
+const savedNotice = byId('saved-notice')
+let saving = false
+function displayFavorite() {
+  const area = place.value
+  const source = place.dataset.source
+  const group = byId('favorites')
+  group.hidden = config?.mode !== 'trial' || !user || !source
+  if (group.hidden) {
+    savedNotice.textContent = save.textContent = openSaved.textContent = ''
+    return
+  }
+  const saved = user.favorites?.[source]
+  const item = [...place.options].find((item) => item.value === saved)
+  const remove = saved && (area === saved || !item)
+  save.disabled = saving || (!area && !remove)
+  save.textContent = remove
+    ? 'ลบพื้นที่โปรด'
+    : saved
+      ? 'เปลี่ยนพื้นที่โปรดเป็นจุดนี้'
+      : 'บันทึกเป็นพื้นที่โปรด'
+  openSaved.hidden = !item || area === saved
+  openSaved.textContent = item ? 'ไปที่ ' + item.textContent : ''
+  savedNotice.textContent =
+    !item && saved
+      ? 'พื้นที่โปรดไม่มีในรอบนี้'
+      : 'จำเฉพาะรหัสพื้นที่ 1 จุดต่อแหล่งข้อมูล จนกว่าบัญชีทดลองจะหมดอายุ'
+}
+document.addEventListener('airify:area-changed', displayFavorite)
+openSaved.onclick = () => {
+  const id = user?.favorites?.[place.dataset.source]
+  if (!id) return
+  place.value = id
+  place.dispatchEvent(new Event('change'))
+}
+save.onclick = async () => {
+  if (!user || config.mode !== 'trial' || saving || busy) return
+  const source = place.dataset.source
+  const owner = user.id
+  const saved = user.favorites?.[source]
+  const remove =
+    saved &&
+    (saved === place.value ||
+      ![...place.options].some((item) => item.value === saved))
+  saving = true
+  generation++
+  save.disabled = true
+  const result = await client.favorite(
+    owner,
+    source,
+    remove ? null : place.value,
+  )
+  saving = false
+  if (owner !== user?.id) {
+    displayFavorite()
+    return
+  }
+  if (result.ok) {
+    user = result.user
+    scheduleCheck(result)
+  }
+  displayFavorite()
+  if (source === place.dataset.source) savedNotice.textContent = result.message
+  if (result.status === 401) void revalidate()
+}
 function render(focus = false) {
+  displayFavorite()
   const path = location.pathname
   const home = path === '/'
   account.hidden = home
   assessment.hidden = !home
+  if (config?.mode === 'trial')
+    byId('account-link').href = user ? '/account' : '/login'
   byId('account-link').textContent = user
     ? 'บัญชีของฉัน'
     : config?.mode === 'trial'
@@ -268,6 +338,7 @@ async function revalidate() {
     const previous = user
     user = result.ok ? result.user : null
     scheduleCheck(result)
+    displayFavorite()
     if (previous?.id !== user?.id) {
       if (previous) document.dispatchEvent(new Event('airify:account-cleared'))
       if (!user) notify('', result.message || 'เซสชันสิ้นสุดแล้ว กรุณาเข้าสู่ระบบใหม่')
@@ -305,7 +376,6 @@ async function initialize(rawUrl) {
         ? createTrialClient()
         : createAuthClient({ ...options, storage: createWebStorage() })
     if (config.mode === 'trial') {
-      byId('account-link').href = '/login'
       byId('account-link').title = trialWarning
     }
     if (config.mode === 'supabase' && !auth.isConfigured()) {

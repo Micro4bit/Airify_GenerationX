@@ -10,6 +10,7 @@ export function areaCache(encode) {
     running = false
   const prepare = (snapshot) => ({
     time: Date.parse(snapshot.observedAt),
+    ids: new Set(snapshot.results.map((r) => r.point.id)),
     user: encode(validateAreas(areaView(snapshot))),
     core: encode(snapshot),
   })
@@ -34,7 +35,13 @@ export function areaCache(encode) {
         )
       }
     } catch (error) {
-      console.warn('Air4Thai not updated', error.message.slice(0, 140))
+      console.warn(
+        'Air4Thai not updated',
+        error.cause?.code || error.name,
+        error instanceof SyntaxError
+          ? 'Invalid response'
+          : error.message.slice(0, 140),
+      )
     } finally {
       running = false
     }
@@ -63,6 +70,13 @@ export function areaCache(encode) {
     start,
     update,
     stop: () => clearTimeout(timer),
+    hasArea: (source, id) =>
+      (source === 'air4thai'
+        ? live
+        : source === 'simulation'
+          ? simulation
+          : null
+      )?.ids.has(id) ?? false,
     get: (source, app) =>
       (source === 'air4thai'
         ? live

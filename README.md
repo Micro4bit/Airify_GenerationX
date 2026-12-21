@@ -1,5 +1,7 @@
 # Airify GenerationX · AFGX 0.3
 
+[เปิดเว็บทดลอง](https://airify-generationx.onrender.com/) · [สมัครด้วยชื่อสมมติ](https://airify-generationx.onrender.com/signup) · [เข้าสู่ระบบ](https://airify-generationx.onrender.com/login)
+
 เว็บนำร่องแสดงแผนที่ PM2.5 และคำนวณ ADD ในเครื่องผู้ใช้ มี [รายงานการเปลี่ยนแปลง ขอบเขตข้อมูล และวิธีเปิดเว็บทดลอง](docs/WEB-PILOT-03.md)
 
 หลังติดตั้งด้วย `npm ci` ให้รัน `npm run start:pilot` แล้วเปิด [เว็บ](http://127.0.0.1:4200/) หรือ [สมัครบัญชีทดลอง](http://127.0.0.1:4200/signup) ใช้ชื่อสมมติและรหัสทดสอบเท่านั้น บัญชีอยู่ใน RAM ไม่เกิน 24 ชม. และหายได้เมื่อเซิร์ฟเวอร์พักหรือเริ่มใหม่ โหมดนี้ไม่เปิดพอร์ต CoreEngine

@@ -8,7 +8,8 @@ async function request(action, fields) {
       signal: AbortSignal.timeout(9000),
       body: fields ? JSON.stringify(fields) : undefined,
     })
-    return await response.json()
+    const result = await response.json()
+    return { ...result, status: response.status }
   } catch {
     return {
       ok: false,
@@ -23,6 +24,7 @@ export function createTrialClient() {
     restoreSession: () => request('session'),
     signUp: ({ name, password }) => request('signup', { name, password }),
     signIn: ({ name, password }) => request('login', { name, password }),
+    favorite: (owner, source, id) => request('favorite', { owner, source, id }),
     signOut: () => request('logout', {}),
   }
 }

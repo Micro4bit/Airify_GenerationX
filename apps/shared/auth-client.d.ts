@@ -9,7 +9,7 @@ export interface AuthConfigValidation {
 }
 
 export interface WebAuthConfigResponse {
-  mode: AuthMode
+  mode: AuthMode | 'trial'
   configured: boolean
   missing: string[]
   supabaseUrl: string | null

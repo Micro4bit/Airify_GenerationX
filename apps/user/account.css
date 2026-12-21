@@ -220,3 +220,14 @@
     gap: 6px;
   }
 }
+#favorites {
+  margin: -8px 0 20px;
+}
+#favorites button {
+  font-size: 14px;
+  min-height: 40px;
+}
+#saved-notice {
+  font-size: 13px;
+  margin: 0;
+}

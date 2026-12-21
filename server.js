@@ -504,7 +504,11 @@ export function endpoint(app, getSnapshot, options = {}) {
   const fetchImpl = options.fetchImpl || globalThis.fetch
   const trial =
     auth.mode === 'trial' && app === 'user'
-      ? trialAccounts({ secure: !!options.secure, hostname: options.hostname })
+      ? trialAccounts({
+          hasArea: options.areas?.hasArea,
+          secure: !!options.secure,
+          hostname: options.hostname,
+        })
       : null
   if (app === 'core' && auth.mode === 'trial')
     throw Error('Public trial cannot serve Core')

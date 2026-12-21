@@ -9,6 +9,7 @@ export function trialAccounts({
   secure = true,
   now = Date.now,
   hostname,
+  hasArea = () => false,
 } = {}) {
   const accounts = new Map(),
     sessions = new Map(),
@@ -48,7 +49,11 @@ export function trialAccounts({
     const session = sessions.get(id)
     const view = (s) => ({
       ok: true,
-      user: { id: s.user.uid, displayName: s.user.name },
+      user: {
+        id: s.user.uid,
+        displayName: s.user.name,
+        favorites: s.user.favorites,
+      },
       session: { expiresAt: s.until },
       message: 'เข้าสู่ระบบทดลองแล้ว',
     })
@@ -56,7 +61,7 @@ export function trialAccounts({
       return send(200, session ? view(session) : { ok: true, user: null })
     if (
       req.method !== 'POST' ||
-      !['signup', 'login', 'logout'].includes(action)
+      !['signup', 'login', 'logout', 'favorite'].includes(action)
     )
       return fail(405, 'ไม่รองรับคำขอนี้')
     if (
@@ -84,6 +89,26 @@ export function trialAccounts({
       data = JSON.parse(body)
     } catch {
       return fail(400, 'ข้อมูลไม่ครบ')
+    }
+    if (action === 'favorite') {
+      // The signed-in owner might have changed in a different tab.
+      if (
+        !session ||
+        sessions.get(id) !== session ||
+        session.until <= now() ||
+        session.user.uid !== data?.owner
+      )
+        return fail(401, 'บัญชีเปลี่ยนหรือหมดเวลา กรุณาตรวจสอบบัญชีอีกครั้ง')
+      if (!['simulation', 'air4thai'].includes(data.source))
+        return fail(400, 'ไม่รู้จักแหล่งข้อมูล')
+      if (data.id === null) delete session.user.favorites[data.source]
+      else if (typeof data.id === 'string' && hasArea(data.source, data.id))
+        session.user.favorites[data.source] = data.id
+      else return fail(400, 'ไม่มีพื้นที่นี้ในรอบปัจจุบัน')
+      return send(200, {
+        ...view(session),
+        message: data.id === null ? 'ลบพื้นที่โปรดแล้ว' : 'บันทึกรหัสพื้นที่ในบัญชีทดลองแล้ว',
+      })
     }
     const name =
       typeof data?.name === 'string' ? data.name.trim().toLowerCase() : ''
@@ -119,10 +144,16 @@ export function trialAccounts({
     try {
       const salt = user?.salt ?? randomBytes(16)
       const digest = await hash(password, salt)
+      if (
+        sessions.size >= 2000 ||
+        (action === 'signup' && accounts.size >= 1000)
+      )
+        return busy()
       if (action === 'signup') {
         if (accounts.has(name))
           return fail(409, 'ชื่อนี้ถูกใช้แล้ว ลองชื่อใหม่หรือเข้าสู่ระบบ')
         user = {
+          favorites: {},
           uid: randomBytes(16).toString('hex'),
           name,
           salt,

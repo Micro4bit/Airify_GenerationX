@@ -23,7 +23,7 @@
 ## รันและตรวจระบบ
 
 - `npm run start:demo` เปิด CoreEngine บน 127.0.0.1:4100 และเว็บบน 127.0.0.1:4200 การสาธิตในเครื่องไม่กำหนดสิทธิ์ผู้ดูแล ห้ามเผยแพร่พอร์ต 4100
-- `npm run start:pilot` เปิดเฉพาะเว็บ สมัครที่ /signup เข้าที่ /login ดูบัญชีและออกที่ /account บัญชีใช้ชื่อภาษาอังกฤษ ตัวเลข ขีดกลางหรือขีดล่าง 3–32 ตัว รหัสทดสอบ 10–128 ตัว เก็บผล scrypt พร้อม salt แบบสุ่ม เซสชันใช้ HttpOnly SameSite=Strict และ Secure บน Render มีอายุไม่เกิน 2 ชั่วโมง บัญชีไม่เกิน 24 ชั่วโมง จำกัด 1,000 บัญชีและ 2,000 เซสชันต่อโปรเซส ทุกบัญชีหายได้เมื่อพัก รีสตาร์ตหรือ deploy ไม่มีอีเมล กู้รหัส หรือการย้ายบัญชีนี้ไปฐานข้อมูล
+- `npm run start:pilot` เปิดเฉพาะเว็บ สมัครที่ /signup เข้าที่ /login ดูบัญชีและออกที่ /account บัญชีใช้ชื่อภาษาอังกฤษ ตัวเลข ขีดกลางหรือขีดล่าง 3–32 ตัว รหัสทดสอบ 10–128 ตัว เก็บผล scrypt พร้อม salt แบบสุ่ม เซสชันใช้ HttpOnly SameSite=Strict และ Secure บน Render มีอายุไม่เกิน 2 ชั่วโมง บัญชีไม่เกิน 24 ชั่วโมง จำกัด 1,000 บัญชีและ 2,000 เซสชันต่อโปรเซส กดบันทึกพื้นที่โปรดเพื่อเก็บเฉพาะรหัสจุดหนึ่งจุดต่อแหล่งข้อมูลในบัญชีทดลอง กลับไปยังจุดที่บันทึก เปลี่ยนหรือลบได้ ทุกบัญชีหายได้เมื่อพัก รีสตาร์ตหรือ deploy ไม่มีอีเมล กู้รหัส หรือการย้ายบัญชีนี้ไปฐานข้อมูล
 - Render Free ใช้ Node 24, build ด้วย `npm ci --omit=dev --ignore-scripts --no-audit --no-fund`, start ด้วย `npm run start:pilot`, health check ที่ /healthz ตรวจความพร้อมข้อมูลตัวอย่าง ตั้ง AFGX_AIR4THAI=1 เฉพาะเมื่อต้องการเปิดตัวอ่านต้นทาง โหมดนี้ไม่อ่าน .env ของ Supabase และไม่สร้างฐานข้อมูล
 - ตรวจสถานะต้นทางที่ /api/v2/status ดูข้อมูลที่ /api/v2/areas?source=simulation หรือ /api/v2/areas?source=air4thai หากยังไม่มีรอบจริง API จะตอบ 503 ตรวจต้นทางแยกด้วย `npm run air4thai` ห้ามนำข้อมูลจาก v2 ไปใส่ API v1 หรือ Worker v1 โดยตรง
 - ก่อนขยายจำนวนผู้ใช้ ให้แยกการคำนวณเป็นงานตามเวลา ใช้ที่เก็บ snapshot ร่วมและ CDN ตรวจ v2 พร้อม ETag เตรียมบัญชีถาวรและทดสอบโหลดบนระบบที่ได้รับอนุญาต ห้ามอ้างความสามารถรองรับ 10,000 คนพร้อมกันจากผลทดสอบในเครื่อง
@@ -32,7 +32,7 @@
 
 เพิ่ม engine/air4thai.js, engine/areas.js, scripts/air4thai.js, services/area-cache.js, services/trial.js, apps/shared/areas.js, apps/user/trial.js, tests/continuity.test.js, tests/web-pilot.test.js, package-lock.json และเอกสารนี้ แก้ README.md, package.json, server.js, engine/core.js, engine/publish.js, tests/traffic.js, หน้า index.html และ app.js ของ core และ user, user/account.js และ account.css, shared/style.css และ shared/auth-client.js พร้อมชนิดข้อมูล ไม่มีไฟล์ถูกลบ
 
-- `npm test` ผ่าน 29 รายการ รวมข้อมูล Air4Thai ที่สร้างขึ้นเพื่อทดสอบ การแยกข้อมูลภายใน การหมดอายุและยกเลิกเซสชัน
+- `npm test` ผ่าน 30 รายการ รวมข้อมูล Air4Thai ที่สร้างขึ้นเพื่อทดสอบ การแยกข้อมูลภายใน การหมดอายุ การยกเลิกเซสชันและการแยกพื้นที่โปรดระหว่างบัญชี
 - Chromium ในเครื่องตรวจสมัคร รีโหลด ออก เข้าใหม่ ความกว้าง 320–1440 พิกเซล และทดสอบจำลอง Core ตอบ 401/403 แล้วล้างข้อมูลและหยุดเรียกซ้ำ
 - `npm run smoke` และ `npm run smoke -- --areas` ใช้ localhost อย่างละ 10,000 GET พร้อมกัน 50 คำขอ ไม่พบข้อผิดพลาด
 - `node --test apps/mobile/auth-links.test.mjs` ผ่าน 2 รายการ และ `npm run mobile:check` สร้าง Expo bundle ทั้งสองระบบได้ ยังไม่ทดสอบบนอุปกรณ์จริง ไม่ได้เชื่อมฐานข้อมูลหรือตรวจการส่งอีเมล

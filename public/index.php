@@ -76,7 +76,10 @@ function account(string $path, string $method): never {
         ]);
     }
     if ($code === 429) header('Retry-After: 60');
-    reply($code, $result);
+    // Preserve JSON object/array types from the validated upstream response.
+    http_response_code($code);
+    echo $body;
+    exit;
 }
 
 try {
@@ -107,7 +110,7 @@ try {
     $fresh = $timestamp > 0 && $age >= 0 && $age < MAX_AGE;
     if ($path === '/healthz') {
         $ready = $fresh && extension_loaded('curl');
-        reply($ready ? 200 : 503, ['ok'=>$ready, 'snapshotReady'=>$fresh, 'host'=>'hostatom', 'version'=>'0.3.1']);
+        reply($ready ? 200 : 503, ['ok'=>$ready, 'snapshotReady'=>$fresh, 'host'=>'hostatom', 'version'=>'0.3.2']);
     }
     if ($path === '/api/v2/status') {
         reply(200, ['enabled'=>true, 'observedAt'=>$fresh ? gmdate('Y-m-d\TH:00:00.000\Z', $timestamp) : null]);

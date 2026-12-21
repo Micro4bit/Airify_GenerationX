@@ -23,7 +23,7 @@ export function publish(input, dir = 'data') {
   if (!snapshot.results.some((r) => r.status === 'ok'))
     throw Error('No coverage')
   try {
-    writeFileSync(tmp, JSON.stringify(snapshot))
+    writeFileSync(tmp, JSON.stringify({ ...snapshot, simulationInput: input }))
     renameSync(tmp, file)
   } finally {
     rmSync(tmp, { force: true })

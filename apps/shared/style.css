@@ -290,3 +290,13 @@ button:disabled {
     display: none;
   }
 }
+#exit,
+#switch {
+  width: auto;
+  min-height: 38px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+#switch {
+  margin-top: 12px;
+}

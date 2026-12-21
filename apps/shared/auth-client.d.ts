@@ -21,6 +21,7 @@ export interface WebAuthConfigResponse {
 export interface AuthResult {
   ok: boolean
   mode: AuthMode
+  retryAfterMs?: number
   code: string
   message: string
   session?: StoredSession | null

@@ -9,7 +9,13 @@ import { isPublicClientKey } from './apps/shared/auth-client.js'
 import { publicView } from './engine/core.js'
 import { publish } from './engine/publish.js'
 
+import { trialAccounts } from './services/trial.js'
+import { areaCache } from './services/area-cache.js'
 const SHARED_ASSETS = new Map([
+  [
+    '/areas.js',
+    ['text/javascript; charset=utf-8', resolve('apps/shared/areas.js')],
+  ],
   ['/style.css', ['text/css; charset=utf-8', resolve('apps/shared/style.css')]],
   [
     '/snapshot.js',
@@ -95,7 +101,11 @@ export function resolveServerAuthConfig(
   let cliMode = ''
   for (const arg of argv) {
     if (arg === '--demo' || arg === '--mode=demo') cliMode = 'demo'
-    else if (arg === '--auth' || arg === '--supabase' || arg === '--mode=supabase')
+    else if (
+      arg === '--auth' ||
+      arg === '--supabase' ||
+      arg === '--mode=supabase'
+    )
       cliMode = 'supabase'
   }
 
@@ -107,7 +117,9 @@ export function resolveServerAuthConfig(
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean)
-  const allowedRedirects = [...new Set([...DEFAULT_ALLOWED_REDIRECTS, ...extraRedirects])]
+  const allowedRedirects = [
+    ...new Set([...DEFAULT_ALLOWED_REDIRECTS, ...extraRedirects]),
+  ]
 
   if (rawMode === 'demo') {
     return {
@@ -126,7 +138,9 @@ export function resolveServerAuthConfig(
     return {
       mode: 'invalid',
       configured: false,
-      missing: [`AFGX_AUTH_MODE (${rawMode} is unsupported; use demo or supabase)`],
+      missing: [
+        `AFGX_AUTH_MODE (${rawMode} is unsupported; use demo or supabase)`,
+      ],
       supabaseUrl: null,
       supabaseAnonKey: null,
       allowedRedirects,
@@ -233,6 +247,7 @@ async function verifyCoreAccess(token, auth, fetchImpl) {
           signal: controller.signal,
         },
       )
+      if (!roleRes.ok) return { status: 503, code: 'AUTH_UPSTREAM_UNAVAILABLE' }
       if (roleRes.ok) {
         const rows = await roleRes.json()
         if (Array.isArray(rows) && rows[0]?.role === 'core_operator') {
@@ -372,40 +387,81 @@ async function handleCoreLogin(req, res, auth, fetchImpl) {
   try {
     bodyText = await readRequestBody(req)
   } catch {
-    return sendJson(res, 413, { ok: false, code: 'PAYLOAD_TOO_LARGE', message: 'คำขอใหญ่เกินกำหนด' })
+    return sendJson(res, 413, {
+      ok: false,
+      code: 'PAYLOAD_TOO_LARGE',
+      message: 'คำขอใหญ่เกินกำหนด',
+    })
   }
   let payload = {}
   try {
     payload = JSON.parse(bodyText || '{}')
   } catch {
-    return sendJson(res, 400, { ok: false, code: 'INVALID_JSON', message: 'รูปแบบคำขอไม่ถูกต้อง' })
+    return sendJson(res, 400, {
+      ok: false,
+      code: 'INVALID_JSON',
+      message: 'รูปแบบคำขอไม่ถูกต้อง',
+    })
   }
-  const email = typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : ''
+  const email =
+    typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : ''
   const password = typeof payload.password === 'string' ? payload.password : ''
   if (!email || !password) {
-    return sendJson(res, 400, { ok: false, code: 'INVALID_CREDENTIALS', message: 'กรุณากรอกอีเมลและรหัสผ่าน' })
+    return sendJson(res, 400, {
+      ok: false,
+      code: 'INVALID_CREDENTIALS',
+      message: 'กรุณากรอกอีเมลและรหัสผ่าน',
+    })
   }
 
   let authRes
   try {
-    authRes = await fetchImpl(`${auth.supabaseUrl}/auth/v1/token?grant_type=password`, {
-      method: 'POST',
-      headers: {
-        apikey: auth.supabaseAnonKey,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
+    authRes = await fetchImpl(
+      `${auth.supabaseUrl}/auth/v1/token?grant_type=password`,
+      {
+        method: 'POST',
+        headers: {
+          apikey: auth.supabaseAnonKey,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(6000),
+        body: JSON.stringify({ email, password }),
       },
-      body: JSON.stringify({ email, password }),
-    })
+    )
   } catch {
-    return sendJson(res, 503, { ok: false, code: 'AUTH_SERVICE_UNREACHABLE', message: 'ติดต่อบริการบัญชีไม่ได้' })
+    return sendJson(res, 503, {
+      ok: false,
+      code: 'AUTH_SERVICE_UNREACHABLE',
+      message: 'ติดต่อบริการบัญชีไม่ได้',
+    })
   }
   const authData = await authRes.json().catch(() => null)
+  if (
+    authRes.status === 429 ||
+    authRes.status === 408 ||
+    authRes.status >= 500
+  ) {
+    return sendJson(
+      res,
+      authRes.status === 429 ? 429 : 503,
+      { ok: false, message: 'บริการบัญชีไม่พร้อม กรุณาลองใหม่ภายหลัง' },
+      { 'Retry-After': '30' },
+    )
+  }
   if (!authRes.ok || !authData?.access_token) {
-    return sendJson(res, 401, { ok: false, code: 'INVALID_CREDENTIALS', message: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' })
+    return sendJson(res, 401, {
+      ok: false,
+      code: 'INVALID_CREDENTIALS',
+      message: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
+    })
   }
 
-  const verified = await verifyCoreAccess(authData.access_token, auth, fetchImpl)
+  const verified = await verifyCoreAccess(
+    authData.access_token,
+    auth,
+    fetchImpl,
+  )
   if (verified.status !== 200) {
     return sendJson(res, verified.status, {
       ok: false,
@@ -446,24 +502,56 @@ export function endpoint(app, getSnapshot, options = {}) {
     mailCaptureUrl: null,
   }
   const fetchImpl = options.fetchImpl || globalThis.fetch
+  const trial =
+    auth.mode === 'trial' && app === 'user'
+      ? trialAccounts({ secure: !!options.secure, hostname: options.hostname })
+      : null
+  if (app === 'core' && auth.mode === 'trial')
+    throw Error('Public trial cannot serve Core')
   const coreProtected = app === 'core' && auth.mode === 'supabase'
 
   return createServer(async (req, res) => {
-    const url = new URL(req.url || '/', 'http://127.0.0.1')
+    let url
+    try {
+      url = new URL(req.url || '/', 'http://127.0.0.1')
+    } catch {
+      return res.writeHead(400).end()
+    }
     const pathname = url.pathname
 
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Referrer-Policy', 'no-referrer')
 
+    if (trial) {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow')
+      res.setHeader(
+        'Content-Security-Policy',
+        "default-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+      )
+      if (pathname.startsWith('/api/trial/'))
+        return trial(req, res, pathname.slice('/api/trial/'.length))
+    }
+    if (app === 'user' && pathname === '/healthz')
+      return sendJson(res, getSnapshot() ? 200 : 503, {
+        ok: true,
+        snapshotReady: !!getSnapshot(),
+        version: '0.3.0',
+      })
+    if (app === 'core' && pathname === '/api/v1/core/mode')
+      return sendJson(res, 200, { protected: coreProtected })
     if (app === 'core' && pathname === '/api/v1/core/login') {
       if (req.method !== 'POST') {
-        return res.writeHead(405, { Allow: 'POST', 'Cache-Control': 'no-store' }).end()
+        return res
+          .writeHead(405, { Allow: 'POST', 'Cache-Control': 'no-store' })
+          .end()
       }
       return handleCoreLogin(req, res, auth, fetchImpl)
     }
     if (app === 'core' && pathname === '/api/v1/core/logout') {
       if (req.method !== 'POST') {
-        return res.writeHead(405, { Allow: 'POST', 'Cache-Control': 'no-store' }).end()
+        return res
+          .writeHead(405, { Allow: 'POST', 'Cache-Control': 'no-store' })
+          .end()
       }
       return sendJson(
         res,
@@ -486,7 +574,9 @@ export function endpoint(app, getSnapshot, options = {}) {
         missing: auth.missing || [],
         supabaseUrl: auth.configured ? auth.supabaseUrl : null,
         supabaseAnonKey: auth.configured ? auth.supabaseAnonKey : null,
-        allowedRedirects: auth.allowedRedirects || [...DEFAULT_ALLOWED_REDIRECTS],
+        allowedRedirects: auth.allowedRedirects || [
+          ...DEFAULT_ALLOWED_REDIRECTS,
+        ],
         mailCaptureHint: auth.configured ? auth.mailCaptureUrl || null : null,
       })
     }
@@ -514,6 +604,35 @@ export function endpoint(app, getSnapshot, options = {}) {
       res.setHeader('Vary', 'Authorization, Cookie')
     }
 
+    if (pathname === '/api/v2/status')
+      return sendJson(
+        res,
+        200,
+        options.areas?.state() ?? { enabled: false, observedAt: null },
+      )
+    if (pathname === '/api/v2/areas') {
+      const selected = options.areas?.get(
+        url.searchParams.get('source') || 'simulation',
+        app,
+      )
+      if (!selected)
+        return sendJson(
+          res,
+          503,
+          { error: 'NO_SNAPSHOT' },
+          { 'Retry-After': '60' },
+        )
+      res.setHeader(
+        'Cache-Control',
+        app === 'user' ? 'public, max-age=30' : 'private, no-store',
+      )
+      res.setHeader('ETag', selected.etag)
+      if (app === 'user' && req.headers['if-none-match'] === selected.etag)
+        return res.writeHead(304).end()
+      return res
+        .writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' })
+        .end(selected.body)
+    }
     if (pathname === '/api/v1/snapshot') {
       const current = getSnapshot()
       if (!current) {
@@ -551,7 +670,7 @@ export function endpoint(app, getSnapshot, options = {}) {
   })
 }
 
-function encode(value) {
+export function encode(value) {
   const body = Buffer.from(JSON.stringify(value))
   return {
     body,
@@ -562,7 +681,12 @@ function encode(value) {
 export function prepare(snapshot) {
   return {
     user: encode(validateSnapshot(publicView(snapshot))),
-    core: encode(snapshot),
+    core: encode({
+      source: snapshot.source,
+      observedAt: snapshot.observedAt,
+      method: snapshot.method,
+      results: snapshot.results,
+    }),
   }
 }
 
@@ -570,11 +694,17 @@ if (
   process.argv[1] &&
   pathToFileURL(process.argv[1]).href === import.meta.url
 ) {
-  const auth = resolveServerAuthConfig(process.env, {
-    envFile: '.env',
-    argv: process.argv.slice(2),
-  })
-  if (auth.mode === 'invalid' || (auth.mode === 'supabase' && !auth.configured)) {
+  const pilot = process.argv.includes('--pilot')
+  const auth = pilot
+    ? { mode: 'trial', configured: false }
+    : resolveServerAuthConfig(process.env, {
+        envFile: '.env',
+        argv: process.argv.slice(2),
+      })
+  if (
+    auth.mode === 'invalid' ||
+    (auth.mode === 'supabase' && !auth.configured)
+  ) {
     console.error(
       'Auth configuration incomplete. Missing or invalid:',
       auth.missing.join(', '),
@@ -585,6 +715,10 @@ if (
   const file = 'data/snapshot.json'
   if (!existsSync(file))
     publish(JSON.parse(readFileSync('fixtures/hour.json', 'utf8')))
+  const areas = areaCache(encode)
+  const seed = JSON.parse(readFileSync('fixtures/hour.json', 'utf8'))
+  areas.seed(seed)
+  if (process.env.AFGX_AIR4THAI === '1') areas.start()
   let current
   function refresh() {
     try {
@@ -594,19 +728,36 @@ if (
         !snapshot.results.some((r) => r.status === 'ok')
       )
         throw Error('Invalid snapshot')
-      current = prepare(snapshot)
+      const next = prepare(snapshot)
+      if (snapshot.simulationInput) areas.seed(snapshot.simulationInput)
+      current = next
     } catch (e) {
       console.error('Snapshot reload failed', e.message)
     }
   }
   refresh()
   watchFile(file, { interval: 1000 }, refresh)
-  for (const [app, port] of [
-    ['core', 4100],
-    ['user', 4200],
-  ]) {
-    endpoint(app, () => current, { auth }).listen(port, '127.0.0.1', () =>
-      console.log(app, 'http://127.0.0.1:' + port, `(mode=${auth.mode})`),
+  if (pilot) {
+    const port = Number(process.env.PORT || 4200)
+    const hosted = process.env.RENDER === 'true'
+    endpoint('user', () => current, {
+      auth,
+      secure: hosted,
+      hostname: hosted ? process.env.RENDER_EXTERNAL_HOSTNAME : null,
+      areas,
+    }).listen(port, hosted ? '0.0.0.0' : '127.0.0.1', () =>
+      console.log('Airify public pilot on port', port),
     )
-  }
+  } else
+    for (const [app, port] of [
+      ['core', 4100],
+      ['user', 4200],
+    ]) {
+      endpoint(app, () => current, { auth, areas }).listen(
+        port,
+        '127.0.0.1',
+        () =>
+          console.log(app, 'http://127.0.0.1:' + port, `(mode=${auth.mode})`),
+      )
+    }
 }

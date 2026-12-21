@@ -8,12 +8,14 @@
   ><link rel="stylesheet" href="/style.css" />
   <header>
     <div class="brand">Airify / CoreEngine</div>
-    <span class="badge">ข้อมูลจำลอง</span>
+    <span class="badge" id="label">ข้อมูลจำลอง</span>
+    <button type="button" id="exit" hidden>ออกจากระบบ</button>
   </header>
   <main>
     <p class="kicker">01 / CORE ENGINE</p>
     <h1>ตรวจสอบพื้นที่คำนวณ</h1>
     <p id="status" class="meta" role="status">กำลังโหลดข้อมูล…</p>
+    <button hidden type="button" id="switch">ดูข้อมูล Air4Thai</button>
     <div class="grid">
       <section class="tinted">
         <div class="row">
@@ -31,7 +33,7 @@
         </div>
       </section>
       <section>
-        <label>จุดทดสอบ<select id="place"></select></label>
+        <label>จุดประเมิน<select id="place"></select></label>
         <p class="meta">PM2.5 ที่จุดผู้ใช้ · µg/m³</p>
         <output id="value">—</output>
         <dl id="metrics"></dl>

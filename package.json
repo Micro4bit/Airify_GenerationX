@@ -1,7 +1,7 @@
 {
   "name": "airify-generationx",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -16,6 +16,11 @@
     "smoke": "node tests/traffic.js",
     "demo:export": "node scripts/export-demo.js",
     "mobile": "npm --prefix apps/mobile start",
-    "mobile:check": "npm --prefix apps/mobile run check && npm --prefix apps/mobile run bundle"
+    "mobile:check": "npm --prefix apps/mobile run check && npm --prefix apps/mobile run bundle",
+    "start:pilot": "node server.js --pilot",
+    "air4thai": "node scripts/air4thai.js"
+  },
+  "dependencies": {
+    "geographiclib-geodesic": "2.2.0"
   }
 }

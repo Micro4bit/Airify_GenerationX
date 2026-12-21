@@ -1,4 +1,4 @@
-// Local Cartesian metres, east/north. Only synthetic, single-hour inputs.
+// Local Cartesian metres, east/north. build() is the v1 simulation adapter.
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
 const cross = (a, b, p) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
 
@@ -70,6 +70,23 @@ function validate(points) {
     throw Error('Invalid points')
 }
 
+export function estimate(stations, point) {
+  const selected = select(stations, point)
+  if (!selected) return { point, status: 'unavailable' }
+  const { nodes, anchor } = selected
+  const predicted = idw(nodes, anchor)
+  return {
+    point,
+    status: 'ok',
+    pm25: idw(nodes, point),
+    nodes,
+    anchor,
+    distanceM: distance(anchor, point),
+    predicted,
+    error: Math.abs(predicted - anchor.pm25),
+  }
+}
+
 export function build({ source, observedAt, stations, targets }) {
   validate(stations)
   validate(targets)
@@ -83,21 +100,8 @@ export function build({ source, observedAt, stations, targets }) {
   )
     throw Error('Invalid hourly fixture')
   const results = targets.map((point) => {
-    const selected = select(stations, point)
-    if (!selected) return { point, status: 'unavailable' }
-    const { nodes, anchor } = selected
-    const predicted = idw(nodes, anchor)
-    return {
-      point,
-      status: 'ok',
-      pm25: idw(nodes, point),
-      nodes,
-      anchor,
-      distanceM: distance(anchor, point),
-      predicted,
-      error: Math.abs(predicted - anchor.pm25),
-      cells: heat(nodes),
-    }
+    const r = estimate(stations, point)
+    return r.status === 'ok' ? { ...r, cells: heat(r.nodes) } : r
   })
   return { source, observedAt, method: 'IDW-3', results }
 }

@@ -1,17 +1,98 @@
-import { validateSnapshot } from '/snapshot.js'
+import { validateAreas, selectedIndex, nearest } from '/areas.js'
 import { annualScenario } from '/dose.js'
 const $ = (id) => document.getElementById(id)
-const form = $('inputs')
-const place = $('place')
-let results = []
+const form = $('inputs'),
+  place = $('place')
+const svg = 'http://www.w3.org/2000/svg'
+let data = null,
+  chosen = null,
+  source = 'simulation',
+  stale = false,
+  unavailable = false
+const read = (path) =>
+  fetch(path, { credentials: 'omit', signal: AbortSignal.timeout(8000) })
+const time = (value) =>
+  new Intl.DateTimeFormat('th-TH', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Bangkok',
+  }).format(new Date(value))
+function choose(id) {
+  chosen = id
+  place.selectedIndex = selectedIndex(data?.results || [], chosen)
+  render()
+}
+function draw() {
+  const map = $('map')
+  map.replaceChildren()
+  if (!data || stale || unavailable) {
+    $('low').textContent = $('high').textContent = '—'
+    return
+  }
+  const cells = data.results.filter(
+    (p) => p.id.startsWith('demo-') || p.id.startsWith('bkk-'),
+  )
+  const values = cells.filter((r) => r.status === 'ok').map((r) => r.pm25)
+  const low = Math.min(...values),
+    high = Math.max(...values)
+  $('low').textContent = values.length ? low.toFixed(1) : '—'
+  $('high').textContent = values.length ? high.toFixed(1) + ' µg/m³' : '—'
+  for (const row of cells) {
+    const active = row.id === chosen
+    const cell = document.createElementNS(svg, 'polygon')
+    const points = Array.from({ length: 6 }, (_, i) => {
+      const a = ((i + 0.5) * Math.PI) / 3
+      return [row.x + 548 * Math.cos(a), 8000 - row.y + 548 * Math.sin(a)]
+    })
+    cell.setAttribute('points', points.join(' '))
+    const ok = row.status === 'ok'
+    cell.setAttribute('fill', ok ? 'var(--primary)' : 'var(--line)')
+    if (ok)
+      cell.setAttribute(
+        'fill-opacity',
+        0.18 + (0.82 * (row.pm25 - low)) / (high - low || 1),
+      )
+    const title = document.createElementNS(svg, 'title')
+    title.textContent =
+      row.name + ' · ' + (ok ? row.pm25.toFixed(2) + ' µg/m³' : 'ไม่มีข้อมูล')
+    cell.append(title)
+    if (active) {
+      cell.setAttribute('stroke', 'var(--ink)')
+      cell.setAttribute('stroke-width', '75')
+    }
+    cell.addEventListener('click', () => choose(row.id))
+    map.append(cell)
+  }
+  const r = data.results[place.selectedIndex]
+  if (r) {
+    const pin = document.createElementNS(svg, 'circle')
+    pin.setAttribute('cx', r.x)
+    pin.setAttribute('cy', 8000 - r.y)
+    pin.setAttribute('r', '180')
+    pin.setAttribute('fill', 'var(--ink)')
+    pin.setAttribute('stroke', 'white')
+    pin.setAttribute('stroke-width', '76')
+    map.append(pin)
+  }
+}
 function render() {
-  const r = results[place.selectedIndex]
-  const ready = r?.status === 'ok' && Number.isFinite(r.pm25)
-  form.querySelector('button').disabled = !ready
+  const r = data?.results[place.selectedIndex]
+  const ok = !stale && !unavailable && r?.status === 'ok'
   $('scenario').textContent = ''
+  $('pm').textContent = ok ? r.pm25.toFixed(2) : '—'
   $('result').textContent = '—'
-  $('summary').textContent = ready ? '' : 'ยังไม่มีข้อมูลสำหรับพื้นที่นี้'
-  if (!ready || !form.checkValidity()) return
+  $('summary').textContent = unavailable
+    ? 'ยังไม่มีข้อมูลจากแหล่งที่เลือก'
+    : stale
+      ? 'ข้อมูลเกิน 2 ชั่วโมง จึงหยุดคำนวณ'
+      : !r
+        ? 'กรุณาเลือกพื้นที่ใหม่'
+        : ok
+          ? ''
+          : 'ไม่มีข้อมูลรองรับตำแหน่งนี้'
+  form.querySelector('button').disabled = !ok
+  draw()
+  if (!ok || !form.checkValidity()) return
   const value = annualScenario(
     r.pm25,
     $('rate').valueAsNumber,
@@ -25,73 +106,151 @@ function render() {
     ' ชม./วัน · ' +
     $('rate').value +
     ' ม³/ชม.'
-  $('result').textContent = value.toFixed(3)
-  $('summary').textContent = r.name + ' · PM2.5 ' + r.pm25.toFixed(2) + ' µg/m³'
+  $('result').textContent = Number.isFinite(value) ? value.toFixed(3) : '—'
 }
 form.oninput = () => {
-  $('scenario').textContent = ''
   $('result').textContent = '—'
   $('scenario').textContent = 'กดคำนวณเพื่ออัปเดตผล'
 }
-place.onchange = render
+place.onchange = () => choose(place.value)
 form.onsubmit = (e) => {
   e.preventDefault()
   render()
   if (matchMedia('(max-width:760px)').matches) {
     $('edit').setAttribute('aria-expanded', 'false')
     $('edit').focus()
-    $('place').scrollIntoView({ block: 'center' })
+    place.scrollIntoView({ block: 'center' })
   }
 }
-$('edit').onclick = () => {
-  const expanded = $('edit').getAttribute('aria-expanded') === 'true'
-  $('edit').setAttribute('aria-expanded', String(!expanded))
-}
+$('edit').onclick = () =>
+  $('edit').setAttribute(
+    'aria-expanded',
+    String($('edit').getAttribute('aria-expanded') !== 'true'),
+  )
 document.addEventListener('airify:account-cleared', () => {
   form.reset()
-  place.selectedIndex = 0
   $('edit').setAttribute('aria-expanded', 'false')
-  render()
+  choose(null)
 })
-let last
+$('locate').onclick = () => {
+  if (!navigator.geolocation) {
+    $('summary').textContent = 'เลือกพื้นที่จากรายการได้เลย'
+    return
+  }
+  const current = data
+  navigator.geolocation.getCurrentPosition(
+    ({ coords }) => {
+      if (!current || current !== data) return
+      const row = nearest(current.results, coords.latitude, coords.longitude)
+      choose(row?.id ?? 'outside')
+      if (!row) $('summary').textContent = 'อยู่นอกพื้นที่นำร่อง กรุณาเลือกช่องเอง'
+    },
+    () => {
+      $('summary').textContent = 'รับตำแหน่งไม่ได้ กรุณาเลือกจากรายการ'
+    },
+    { timeout: 9000 },
+  )
+}
+async function checkSource() {
+  try {
+    const res = await read('/api/v2/status')
+    if (!res.ok) return
+    const state = await res.json()
+    $('sources').hidden = !state.enabled
+    $('live-status').textContent = state.observedAt
+      ? 'รอบ Air4Thai ' + time(state.observedAt)
+      : 'ยังไม่มีรอบ Air4Thai ที่ผ่านการตรวจ'
+    $('source-toggle').disabled = source === 'simulation' && !state.observedAt
+  } catch {
+    /* The current snapshot remains usable without the source selector. */
+  }
+}
+$('source-toggle').onclick = () => {
+  if ($('reload').disabled) return
+  source = source === 'simulation' ? 'air4thai' : 'simulation'
+  $('source').textContent =
+    source === 'simulation' ? 'ข้อมูลจำลอง' : 'Air4Thai · ค่าประมาณ'
+  $('source-toggle').textContent =
+    source === 'simulation' ? 'ดูข้อมูล Air4Thai' : 'กลับไปข้อมูลจำลอง'
+  chosen = null
+  data = null
+  stale = false
+  unavailable = true
+  place.replaceChildren()
+  $('locate').hidden = true
+  $('map-caption').textContent =
+    source === 'simulation'
+      ? 'เลือกช่องสีเพื่อดูค่า PM2.5 ช่องสีเทายังไม่มีข้อมูลรองรับ'
+      : 'กรุงเทพฯ 10 × 8 กม. · ทิศเหนืออยู่ด้านบน ระยะระหว่างศูนย์กลาง 1 กม. เลือกจาก GPS โดยประมาณบนอุปกรณ์ ช่องสีเทายังไม่มีข้อมูลรองรับ'
+  $('status').textContent = 'กำลังโหลด…'
+  render()
+  load()
+}
+function updateAge() {
+  const aged =
+    source === 'air4thai' &&
+    data &&
+    Date.now() - Date.parse(data.observedAt) > 7200000
+  if (aged && !stale) {
+    stale = true
+    render()
+  }
+}
 async function load() {
   if ($('reload').disabled) return
   $('reload').disabled = true
+  void checkSource()
   try {
-    const res = await fetch('/api/v1/snapshot', {
-      credentials: 'omit',
-      signal: AbortSignal.timeout(5000),
-    })
+    const res = await read('/api/v2/areas?source=' + source)
     if (!res.ok) throw Error()
-    const data = validateSnapshot(await res.json())
-    $('status').textContent = 'รอบข้อมูล ' + data.observedAt
-    if (last === data.observedAt) return
-    last = data.observedAt
-    results = data.results
-    const id = place.value
-    place.replaceChildren(
-      ...results.map((r) => new Option(r.name, r.id, false, r.id === id)),
+    const next = validateAreas(await res.json())
+    if (
+      next.source !== source ||
+      (data && Date.parse(next.observedAt) < Date.parse(data.observedAt))
     )
-    render()
+      throw Error()
+    $('status').textContent =
+      'รอบข้อมูล ' + time(next.observedAt) + ' น. · เวลาไทย'
+    if (data?.observedAt === next.observedAt && !stale) return
+    data = next
+    unavailable = false
+    stale =
+      source === 'air4thai' &&
+      Date.now() - Date.parse(data.observedAt) > 7200000
+    place.replaceChildren(
+      ...data.results.map(
+        (r) =>
+          new Option(r.name + (r.status === 'ok' ? '' : ' · ไม่มีข้อมูล'), r.id),
+      ),
+    )
+    $('locate').hidden = source !== 'air4thai'
+    choose(chosen)
+    if (chosen === null && place.value) chosen = place.value
   } catch {
-    $('status').textContent = last
-      ? 'อัปเดตไม่ได้ · รอบล่าสุด ' + last
+    unavailable = !data
+    $('status').textContent = data
+      ? 'อัปเดตไม่ได้ · รอบล่าสุด ' + time(data.observedAt)
       : 'ยังโหลดข้อมูลไม่ได้'
+    render()
   } finally {
+    updateAge()
     $('reload').disabled = false
   }
 }
 load()
-// Keep the one-hour schedule independent of visits. Refresh on foreground too.
 function schedule() {
   const hour = 3600000
-  const delay = hour - (Date.now() % hour) + Math.random() * 30000
+  const minute = (Date.now() % hour) / 60000
+  const delay =
+    ([6, 21, 41, 66].find((m) => m > minute) - minute) * 60000 +
+    Math.random() * 30000
   setTimeout(() => {
     if (!document.hidden) load()
     schedule()
   }, delay)
 }
 schedule()
+setInterval(updateAge, 30000)
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) load()
 })

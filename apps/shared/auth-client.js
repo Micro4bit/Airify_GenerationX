@@ -46,14 +46,16 @@ export function validateClientAuthConfig(config = {}) {
     return { mode: 'demo', configured: false, missing: [] }
   }
   const missing = []
-  const url = typeof config.supabaseUrl === 'string' ? config.supabaseUrl.trim() : ''
+  const url =
+    typeof config.supabaseUrl === 'string' ? config.supabaseUrl.trim() : ''
   const key =
     typeof config.supabaseAnonKey === 'string'
       ? config.supabaseAnonKey.trim()
       : ''
   if (!url || !/^https?:\/\/[^/\s]+/i.test(url)) missing.push('SUPABASE_URL')
   if (!key) missing.push('SUPABASE_ANON_KEY')
-  else if (!isPublicClientKey(key)) missing.push('SUPABASE_ANON_KEY (public key only)')
+  else if (!isPublicClientKey(key))
+    missing.push('SUPABASE_ANON_KEY (public key only)')
   return {
     mode: 'supabase',
     configured: missing.length === 0,
@@ -88,7 +90,11 @@ function mapSupabaseError(status, payload) {
   ).toLowerCase()
   const combined = `${rawCode} ${rawMsg}`
 
-  if (status === 429 || combined.includes('rate_limit') || combined.includes('over_email')) {
+  if (
+    status === 429 ||
+    combined.includes('rate_limit') ||
+    combined.includes('over_email')
+  ) {
     return {
       code: 'RATE_LIMITED',
       message: 'ส่งคำขอถี่เกินไป กรุณารอสักครู่แล้วลองใหม่',
@@ -110,7 +116,10 @@ function mapSupabaseError(status, payload) {
       message: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
     }
   }
-  if (combined.includes('user_already_exists') || combined.includes('already been registered')) {
+  if (
+    combined.includes('user_already_exists') ||
+    combined.includes('already been registered')
+  ) {
     return {
       code: 'USER_ALREADY_EXISTS',
       message: 'อีเมลนี้ลงทะเบียนไว้แล้ว',
@@ -122,7 +131,10 @@ function mapSupabaseError(status, payload) {
       message: 'รหัสหรือลิงก์หมดอายุแล้ว กรุณาขอใหม่',
     }
   }
-  if (combined.includes('weak_password') || combined.includes('password should be at least')) {
+  if (
+    combined.includes('weak_password') ||
+    combined.includes('password should be at least')
+  ) {
     return {
       code: 'WEAK_PASSWORD',
       message: `รหัสผ่านต้องมีอย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษร`,
@@ -134,7 +146,12 @@ function mapSupabaseError(status, payload) {
       message: 'รหัสผ่านใหม่ต้องต่างจากรหัสผ่านเดิม',
     }
   }
-  if (status === 401 || status === 403 || combined.includes('bad_jwt') || combined.includes('invalid_token')) {
+  if (
+    status === 401 ||
+    status === 403 ||
+    combined.includes('bad_jwt') ||
+    combined.includes('invalid_token')
+  ) {
     return {
       code: 'SESSION_EXPIRED',
       message: 'เซสชันหมดอายุหรือไม่ถูกต้อง กรุณาเข้าสู่ระบบใหม่',
@@ -162,8 +179,35 @@ export function createAuthClient(options = {}) {
   const allowedRedirects = options.allowedRedirects || DEFAULT_ALLOWED_REDIRECTS
   const defaultRedirectTo = options.defaultRedirectTo || null
   const now = typeof options.now === 'function' ? options.now : () => Date.now()
-  const timeoutMs = Number.isFinite(options.timeoutMs) ? options.timeoutMs : 8000
+  const timeoutMs = Number.isFinite(options.timeoutMs)
+    ? options.timeoutMs
+    : 8000
   const listeners = new Set()
+  let restoring = null
+  let revision = 0
+  function transient(res) {
+    if (
+      !res.offline &&
+      res.status !== 429 &&
+      res.status !== 408 &&
+      res.status < 500
+    )
+      return null
+    const code = res.offline
+      ? 'NETWORK_OFFLINE'
+      : res.status === 429
+        ? 'RATE_LIMITED'
+        : 'SERVICE_UNAVAILABLE'
+    return fail(code, 'ยังยืนยันบัญชีไม่ได้ กรุณาลองใหม่ภายหลัง', {
+      retryAfterMs: res.retryAfterMs || 15000,
+    })
+  }
+  async function stillCurrent(previous, version) {
+    const current = await storage.load()
+    return (
+      version === revision && current?.refreshToken === previous.refreshToken
+    )
+  }
 
   function notify(state) {
     for (const listener of listeners) {
@@ -228,7 +272,13 @@ export function createAuthClient(options = {}) {
           data = null
         }
       }
-      return { ok: res.ok, status: res.status, data }
+      const delay = res.headers?.get?.('Retry-After')
+      const retryAfterMs = !delay
+        ? 0
+        : /^\d+$/.test(delay)
+          ? +delay * 1000
+          : Math.max(0, Date.parse(delay) - now())
+      return { ok: res.ok, status: res.status, data, retryAfterMs }
     } catch {
       return { ok: false, status: 0, offline: true, data: null }
     } finally {
@@ -236,14 +286,22 @@ export function createAuthClient(options = {}) {
     }
   }
 
-  async function fetchRoleAndProfile(accessToken, userId, fallbackDisplayName = '') {
+  async function fetchRoleAndProfile(
+    accessToken,
+    userId,
+    fallbackDisplayName = '',
+  ) {
     let role = 'member'
     let displayName = fallbackDisplayName
     const roleRes = await requestJson(
       `/rest/v1/user_roles?user_id=eq.${encodeURIComponent(userId)}&select=role`,
       { token: accessToken },
     )
-    if (roleRes.ok && Array.isArray(roleRes.data) && roleRes.data[0]?.role === 'core_operator') {
+    if (
+      roleRes.ok &&
+      Array.isArray(roleRes.data) &&
+      roleRes.data[0]?.role === 'core_operator'
+    ) {
       role = 'core_operator'
     }
     const profileRes = await requestJson(
@@ -260,9 +318,18 @@ export function createAuthClient(options = {}) {
     return { role, displayName }
   }
 
-  async function buildAndSaveSession(rawSession, rawUser) {
+  async function buildAndSaveSession(
+    rawSession,
+    rawUser,
+    previous,
+    version = revision,
+  ) {
     const userPayload = rawUser || rawSession?.user
-    if (!rawSession?.access_token || !rawSession?.refresh_token || !userPayload?.id) {
+    if (
+      !rawSession?.access_token ||
+      !rawSession?.refresh_token ||
+      !userPayload?.id
+    ) {
       return null
     }
     const expiresAt = Number.isFinite(rawSession.expires_at)
@@ -290,6 +357,11 @@ export function createAuthClient(options = {}) {
         displayName,
       },
     }
+    if (
+      version !== revision ||
+      (previous && !(await stillCurrent(previous, version)))
+    )
+      return null
     await storage.save(session)
     notify({ mode, session, user: session.user })
     return session
@@ -313,30 +385,30 @@ export function createAuthClient(options = {}) {
     return EMAIL_RE.test(value) ? value : null
   }
 
-  async function refreshWithToken(refreshToken) {
+  async function refreshWithToken(previous, version) {
+    const { refreshToken } = previous
     const res = await requestJson('/auth/v1/token?grant_type=refresh_token', {
       method: 'POST',
       body: { refresh_token: refreshToken },
     })
-    if (res.offline) {
-      return fail('NETWORK_OFFLINE', 'ไม่สามารถเชื่อมต่อระบบบัญชีได้ (เครือข่ายออฟไลน์)')
-    }
+    if (!(await stillCurrent(previous, version)))
+      return fail('SESSION_CHANGED', 'บัญชีเปลี่ยนแล้ว')
+    const temporary = transient(res)
+    if (temporary) return temporary
     if (!res.ok) {
+      if (![400, 401, 403].includes(res.status))
+        return fail('AUTH_ERROR', 'ไม่สามารถตรวจสอบบัญชีได้')
       await storage.clear()
       notify({ mode, session: null, user: null })
-      const mapped = mapSupabaseError(res.status, res.data)
-      const isExpired =
-        mapped.code === 'AUTH_ERROR' || mapped.code === 'INVALID_CREDENTIALS'
-      return fail(
-        isExpired ? 'SESSION_EXPIRED' : mapped.code,
-        isExpired ? 'เซสชันหมดอายุหรือไม่ถูกต้อง กรุณาเข้าสู่ระบบใหม่' : mapped.message,
-      )
+      return fail('SESSION_EXPIRED', 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่')
     }
-    const session = await buildAndSaveSession(res.data, res.data?.user)
-    if (!session) {
-      await storage.clear()
-      return fail('SESSION_EXPIRED', 'เซสชันไม่สมบูรณ์ กรุณาเข้าสู่ระบบใหม่')
-    }
+    const session = await buildAndSaveSession(
+      res.data,
+      res.data?.user,
+      previous,
+      version,
+    )
+    if (!session) return fail('SESSION_CHANGED', 'ไม่สามารถคืนเซสชันเดิมได้')
     return {
       ok: true,
       mode,
@@ -345,6 +417,83 @@ export function createAuthClient(options = {}) {
       user: session.user,
       needsEmailConfirmation: false,
       message: 'กู้คืนเซสชันสำเร็จ',
+    }
+  }
+
+  async function restore(version) {
+    if (mode === 'demo') {
+      return {
+        ok: true,
+        mode: 'demo',
+        code: 'DEMO_MODE',
+        session: null,
+        user: null,
+        needsEmailConfirmation: false,
+        message: 'โหมดออฟไลน์จำลอง',
+      }
+    }
+    const blocked = ensureReady()
+    if (blocked) return blocked
+
+    const stored = await storage.load()
+    if (!stored) {
+      return {
+        ok: true,
+        mode,
+        code: 'SESSION_NONE',
+        session: null,
+        user: null,
+        needsEmailConfirmation: false,
+        message: 'ยังไม่มีการเข้าสู่ระบบ',
+      }
+    }
+
+    if (stored.expiresAt <= now() + REFRESH_BUFFER_MS) {
+      return refreshWithToken(stored, version)
+    }
+
+    const userRes = await requestJson('/auth/v1/user', {
+      token: stored.accessToken,
+    })
+    const temporary = transient(userRes)
+    if (temporary) return temporary
+    if (userRes.offline) {
+      return fail('NETWORK_OFFLINE', 'ไม่สามารถยืนยันเซสชันได้ (เครือข่ายออฟไลน์)')
+    }
+    if (!userRes.ok) {
+      return refreshWithToken(stored, version)
+    }
+
+    const metaName =
+      typeof userRes.data?.user_metadata?.display_name === 'string'
+        ? userRes.data.user_metadata.display_name
+        : stored.user.displayName
+    const { role, displayName } = await fetchRoleAndProfile(
+      stored.accessToken,
+      userRes.data.id,
+      metaName,
+    )
+    const verifiedSession = {
+      ...stored,
+      user: {
+        id: userRes.data.id,
+        email: userRes.data.email || stored.user.email,
+        emailConfirmedAt: userRes.data.email_confirmed_at || null,
+        role,
+        displayName,
+      },
+    }
+    if (!(await stillCurrent(stored, version)))
+      return fail('SESSION_CHANGED', 'บัญชีเปลี่ยนแล้ว')
+    notify({ mode, session: verifiedSession, user: verifiedSession.user })
+    return {
+      ok: true,
+      mode,
+      code: 'SESSION_ACTIVE',
+      session: verifiedSession,
+      user: verifiedSession.user,
+      needsEmailConfirmation: false,
+      message: 'เซสชันพร้อมใช้งาน',
     }
   }
 
@@ -363,7 +512,10 @@ export function createAuthClient(options = {}) {
       if (blocked) return blocked
       const cleanEmail = normalizeEmail(email)
       if (!cleanEmail) return fail('INVALID_EMAIL', 'รูปแบบอีเมลไม่ถูกต้อง')
-      if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
+      if (
+        typeof password !== 'string' ||
+        password.length < MIN_PASSWORD_LENGTH
+      ) {
         return fail(
           'WEAK_PASSWORD',
           `รหัสผ่านต้องมีอย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษร`,
@@ -375,7 +527,8 @@ export function createAuthClient(options = {}) {
       const query = redirect.redirectTo
         ? `?redirect_to=${encodeURIComponent(redirect.redirectTo)}`
         : ''
-      const cleanName = typeof displayName === 'string' ? displayName.trim().slice(0, 120) : ''
+      const cleanName =
+        typeof displayName === 'string' ? displayName.trim().slice(0, 120) : ''
       const res = await requestJson(`/auth/v1/signup${query}`, {
         method: 'POST',
         body: {
@@ -385,7 +538,10 @@ export function createAuthClient(options = {}) {
         },
       })
       if (res.offline) {
-        return fail('NETWORK_OFFLINE', 'ไม่สามารถเชื่อมต่อระบบบัญชีได้ (เครือข่ายออฟไลน์)')
+        return fail(
+          'NETWORK_OFFLINE',
+          'ไม่สามารถเชื่อมต่อระบบบัญชีได้ (เครือข่ายออฟไลน์)',
+        )
       }
       if (!res.ok) {
         const mapped = mapSupabaseError(res.status, res.data)
@@ -406,7 +562,10 @@ export function createAuthClient(options = {}) {
       }
 
       const rawUser = res.data?.user || res.data
-      if (Array.isArray(rawUser?.identities) && rawUser.identities.length === 0) {
+      if (
+        Array.isArray(rawUser?.identities) &&
+        rawUser.identities.length === 0
+      ) {
         return fail('USER_ALREADY_EXISTS', 'อีเมลนี้ลงทะเบียนไว้แล้ว')
       }
 
@@ -445,7 +604,10 @@ export function createAuthClient(options = {}) {
         body: { type: 'signup', email: cleanEmail },
       })
       if (res.offline) {
-        return fail('NETWORK_OFFLINE', 'ไม่สามารถเชื่อมต่อระบบบัญชีได้ (เครือข่ายออฟไลน์)')
+        return fail(
+          'NETWORK_OFFLINE',
+          'ไม่สามารถเชื่อมต่อระบบบัญชีได้ (เครือข่ายออฟไลน์)',
+        )
       }
       if (!res.ok) {
         const mapped = mapSupabaseError(res.status, res.data)
@@ -479,7 +641,10 @@ export function createAuthClient(options = {}) {
 
       const res = await requestJson('/auth/v1/verify', { method: 'POST', body })
       if (res.offline) {
-        return fail('NETWORK_OFFLINE', 'ไม่สามารถเชื่อมต่อระบบบัญชีได้ (เครือข่ายออฟไลน์)')
+        return fail(
+          'NETWORK_OFFLINE',
+          'ไม่สามารถเชื่อมต่อระบบบัญชีได้ (เครือข่ายออฟไลน์)',
+        )
       }
       if (!res.ok) {
         const mapped = mapSupabaseError(res.status, res.data)
@@ -489,7 +654,8 @@ export function createAuthClient(options = {}) {
       return {
         ok: true,
         mode,
-        code: type === 'recovery' ? 'RECOVERY_SESSION_ACTIVE' : 'EMAIL_VERIFIED',
+        code:
+          type === 'recovery' ? 'RECOVERY_SESSION_ACTIVE' : 'EMAIL_VERIFIED',
         recovery: type === 'recovery',
         session,
         user: session?.user || null,
@@ -515,7 +681,10 @@ export function createAuthClient(options = {}) {
         body: { email: cleanEmail, password },
       })
       if (res.offline) {
-        return fail('NETWORK_OFFLINE', 'ไม่สามารถเชื่อมต่อระบบบัญชีได้ (เครือข่ายออฟไลน์)')
+        return fail(
+          'NETWORK_OFFLINE',
+          'ไม่สามารถเชื่อมต่อระบบบัญชีได้ (เครือข่ายออฟไลน์)',
+        )
       }
       if (!res.ok) {
         const mapped = mapSupabaseError(res.status, res.data)
@@ -536,78 +705,13 @@ export function createAuthClient(options = {}) {
       }
     },
 
-    async restoreSession() {
-      if (mode === 'demo') {
-        return {
-          ok: true,
-          mode: 'demo',
-          code: 'DEMO_MODE',
-          session: null,
-          user: null,
-          needsEmailConfirmation: false,
-          message: 'โหมดออฟไลน์จำลอง',
-        }
-      }
-      const blocked = ensureReady()
-      if (blocked) return blocked
-
-      const stored = await storage.load()
-      if (!stored) {
-        return {
-          ok: true,
-          mode,
-          code: 'SESSION_NONE',
-          session: null,
-          user: null,
-          needsEmailConfirmation: false,
-          message: 'ยังไม่มีการเข้าสู่ระบบ',
-        }
-      }
-
-      if (stored.expiresAt <= now() + REFRESH_BUFFER_MS) {
-        return refreshWithToken(stored.refreshToken)
-      }
-
-      const userRes = await requestJson('/auth/v1/user', {
-        token: stored.accessToken,
+    restoreSession() {
+      if (restoring) return restoring
+      const run = restore(revision).finally(() => {
+        if (restoring === run) restoring = null
       })
-      if (userRes.offline) {
-        return fail('NETWORK_OFFLINE', 'ไม่สามารถยืนยันเซสชันได้ (เครือข่ายออฟไลน์)')
-      }
-      if (!userRes.ok) {
-        return refreshWithToken(stored.refreshToken)
-      }
-
-      const metaName =
-        typeof userRes.data?.user_metadata?.display_name === 'string'
-          ? userRes.data.user_metadata.display_name
-          : stored.user.displayName
-      const { role, displayName } = await fetchRoleAndProfile(
-        stored.accessToken,
-        userRes.data.id,
-        metaName,
-      )
-      const verifiedSession = {
-        ...stored,
-        user: {
-          id: userRes.data.id,
-          email: userRes.data.email || stored.user.email,
-          emailConfirmedAt: userRes.data.email_confirmed_at || null,
-          role,
-          displayName,
-        },
-      }
-      await storage.save(verifiedSession)
-      notify({ mode, session: verifiedSession, user: verifiedSession.user })
-      return {
-        ok: true,
-        mode,
-        code: 'SESSION_ACTIVE',
-        session: verifiedSession,
-        user: verifiedSession.user,
-        needsEmailConfirmation: false,
-        message: 'เซสชันพร้อมใช้งาน',
-      }
+      restoring = run
+      return run
     },
 
     async getSession() {
@@ -630,7 +734,10 @@ export function createAuthClient(options = {}) {
         body: { email: cleanEmail },
       })
       if (res.offline) {
-        return fail('NETWORK_OFFLINE', 'ไม่สามารถเชื่อมต่อระบบบัญชีได้ (เครือข่ายออฟไลน์)')
+        return fail(
+          'NETWORK_OFFLINE',
+          'ไม่สามารถเชื่อมต่อระบบบัญชีได้ (เครือข่ายออฟไลน์)',
+        )
       }
       if (!res.ok) {
         const mapped = mapSupabaseError(res.status, res.data)
@@ -655,7 +762,10 @@ export function createAuthClient(options = {}) {
         return fail(parsed.code, parsed.message)
       }
       if (parsed.mode === 'token_hash') {
-        return this.verifyEmail({ tokenHash: parsed.tokenHash, type: parsed.type })
+        return this.verifyEmail({
+          tokenHash: parsed.tokenHash,
+          type: parsed.type,
+        })
       }
       if (parsed.mode === 'pkce_code') {
         return fail(
@@ -687,7 +797,9 @@ export function createAuthClient(options = {}) {
         ok: true,
         mode,
         code:
-          parsed.type === 'recovery' ? 'RECOVERY_SESSION_ACTIVE' : 'EMAIL_VERIFIED',
+          parsed.type === 'recovery'
+            ? 'RECOVERY_SESSION_ACTIVE'
+            : 'EMAIL_VERIFIED',
         recovery: parsed.type === 'recovery',
         session,
         user: session?.user || null,
@@ -702,7 +814,10 @@ export function createAuthClient(options = {}) {
     async updatePassword({ newPassword } = {}) {
       const blocked = ensureReady()
       if (blocked) return blocked
-      if (typeof newPassword !== 'string' || newPassword.length < MIN_PASSWORD_LENGTH) {
+      if (
+        typeof newPassword !== 'string' ||
+        newPassword.length < MIN_PASSWORD_LENGTH
+      ) {
         return fail(
           'WEAK_PASSWORD',
           `รหัสผ่านใหม่ต้องมีอย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษร`,
@@ -711,7 +826,9 @@ export function createAuthClient(options = {}) {
       const restored = await this.restoreSession()
       if (!restored.ok || !restored.session) {
         return fail(
-          restored.code === 'NETWORK_OFFLINE' ? 'NETWORK_OFFLINE' : 'UNAUTHENTICATED',
+          restored.code === 'NETWORK_OFFLINE'
+            ? 'NETWORK_OFFLINE'
+            : 'UNAUTHENTICATED',
           restored.code === 'NETWORK_OFFLINE'
             ? restored.message
             : 'กรุณาเข้าสู่ระบบหรือเปิดลิงก์ตั้งรหัสผ่านใหม่ก่อน',
@@ -765,7 +882,8 @@ export function createAuthClient(options = {}) {
       if (!restored.ok || !restored.session) {
         return fail('UNAUTHENTICATED', 'กรุณาเข้าสู่ระบบก่อน')
       }
-      const cleanName = typeof displayName === 'string' ? displayName.trim().slice(0, 120) : ''
+      const cleanName =
+        typeof displayName === 'string' ? displayName.trim().slice(0, 120) : ''
       const res = await requestJson(
         `/rest/v1/profiles?id=eq.${encodeURIComponent(restored.user.id)}`,
         {
@@ -798,14 +916,21 @@ export function createAuthClient(options = {}) {
     },
 
     async signOut() {
+      revision++
+      restoring = null
       const stored = await storage.load()
-      if (mode === 'supabase' && validation.configured && stored?.accessToken && typeof fetchImpl === 'function') {
+      await storage.clear()
+      if (
+        mode === 'supabase' &&
+        validation.configured &&
+        stored?.accessToken &&
+        typeof fetchImpl === 'function'
+      ) {
         await requestJson('/auth/v1/logout?scope=local', {
           method: 'POST',
           token: stored.accessToken,
         })
       }
-      await storage.clear()
       notify({ mode, session: null, user: null })
       return {
         ok: true,

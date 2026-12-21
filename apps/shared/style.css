@@ -300,3 +300,11 @@ button:disabled {
 #switch {
   margin-top: 12px;
 }
+
+/* Only the geographic view requests map imagery. */
+.geographic { background: #eef3f6; touch-action: none; cursor: grab; border: 1px solid var(--line); border-radius: 8px; }
+.map-tools { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:8px 0; font-size:12px; }
+.map-tools[hidden] { display:none; }
+.map-tools button { width:auto; padding:6px 12px; margin:0; font-size:14px; min-height:36px; background:white;color:var(--ink);border:1px solid var(--line); }
+.map-tools a { margin-left:auto; color:var(--body); }
+.map-tools [data-map-status] { flex-basis:100%; color:var(--secondary); }

@@ -10,7 +10,7 @@ header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
 header('X-Robots-Tag: noindex, nofollow');
 header('Referrer-Policy: no-referrer');
-header("Content-Security-Policy: default-src 'self'; style-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+header("Content-Security-Policy: default-src 'self'; img-src 'self' https://tile.openstreetmap.org; style-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
 header('Content-Type: application/json; charset=utf-8');
 header('Permissions-Policy: geolocation=(self)');
 
@@ -95,8 +95,13 @@ try {
         account($path, $method);
     }
     if (!in_array($method, ['GET','HEAD'], true)) fail(405, 'Method not allowed');
+    if ($path === '/engine' || $path === '/engine/') {
+        header('Location: ' . ENGINE . '/engine/', true, 302);
+        exit;
+    }
     if (in_array($path, ['/','/index.html','/index.php','/login','/signup','/account',
         '/forgot-password','/reset-password','/auth/callback','/auth/confirm','/auth/recovery'], true)) {
+        header('Referrer-Policy: strict-origin-when-cross-origin');
         header('Content-Type: text/html; charset=utf-8');
         readfile(dirname(__DIR__) . '/web.html');
         exit;
@@ -110,7 +115,7 @@ try {
     $fresh = $timestamp > 0 && $age >= 0 && $age < MAX_AGE;
     if ($path === '/healthz') {
         $ready = $fresh && extension_loaded('curl');
-        reply($ready ? 200 : 503, ['ok'=>$ready, 'snapshotReady'=>$fresh, 'host'=>'hostatom', 'version'=>'0.3.2']);
+        reply($ready ? 200 : 503, ['ok'=>$ready, 'snapshotReady'=>$fresh, 'host'=>'hostatom', 'version'=>'0.4.0']);
     }
     if ($path === '/api/v2/status') {
         reply(200, ['enabled'=>true, 'observedAt'=>$fresh ? gmdate('Y-m-d\TH:00:00.000\Z', $timestamp) : null]);

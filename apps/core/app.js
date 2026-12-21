@@ -1,3 +1,4 @@
+import { basemap, mapXY, hexPoints } from '/basemap.js'
 const $ = (id) => document.getElementById(id)
 const viewer = location.pathname === '/engine/'
 let expiry,
@@ -12,18 +13,13 @@ const timeLabel = (stamp) =>
 const place = $('place')
 const toggle = $('toggle')
 let results = [],
-  heat = false
+  heat = true
 const primary = 'var(--primary)',
   ink = 'var(--ink)'
-const xy = (p) => [p.x, 8000 - p.y]
+const base = basemap($('plot'), $('map-tools'))
+const xy = (p) => mapXY(p, live && Boolean(globalThis.geodesic))
 function hex(cell, min, max) {
-  const points = Array.from({ length: 6 }, (_, i) => {
-    const angle = (Math.PI * (i + 0.5)) / 3
-    return [
-      cell.x + 577.35 * Math.cos(angle),
-      8000 - cell.y + 577.35 * Math.sin(angle),
-    ]
-  })
+  const points = hexPoints(cell, live && Boolean(globalThis.geodesic))
   const opacity = 0.07 + (0.32 * (cell.pm25 - min)) / (max - min || 1)
   return `<polygon points="${points.join(' ')}" fill="${primary}" opacity="${opacity}" stroke="white" stroke-width="30"><title>${cell.pm25.toFixed(1)} µg/m³</title></polygon>`
 }
@@ -45,7 +41,7 @@ function draw() {
   $('stations').replaceChildren()
   if (viewer)
     $('to-user').href = r
-      ? '/?source=' +
+      ? (location.hostname === 'airify-generationx.onrender.com' ? 'https://airify.micro4bit.com' : '') + '/?source=' +
         (live ? 'air4thai' : 'simulation') +
         '#area=' +
         encodeURIComponent(r.point.id)
@@ -55,6 +51,7 @@ function draw() {
   $('plot').replaceChildren()
   toggle.disabled = r.status !== 'ok'
   if (toggle.disabled) {
+    base.set(live && Boolean(globalThis.geodesic),[-620,-620,11240,9240])
     $('value').textContent = '—'
     $('detail').textContent = 'ไม่มีชุดสถานีที่ครอบคลุมจุดนี้และ Anchor'
     return
@@ -75,15 +72,9 @@ function draw() {
   const box = nodes.map(xy)
   const x0 = Math.min(-320, ...box.map((p) => p[0] - 750)),
     y0 = Math.min(-480, ...box.map((p) => p[1] - 750))
-  $('plot').setAttribute(
-    'viewBox',
-    [
-      x0,
-      y0,
+  const bounds = [x0,y0,
       Math.max(10320, ...box.map((p) => p[0] + 750)) - x0,
-      Math.max(8480, ...box.map((p) => p[1] + 750)) - y0,
-    ].join(' '),
-  )
+      Math.max(8480, ...box.map((p) => p[1] + 750)) - y0]
   const values = (live ? cells : nodes).map((n) => n.pm25)
   const layer = heat
     ? cells
@@ -98,6 +89,7 @@ function draw() {
     <g clip-path="url(#abc)">${layer}</g>
     <polygon points="${polygon}" fill="${primary}" fill-opacity=".035" stroke="${primary}" stroke-width="50"/>
     ${nodes.map((n, i) => marker(n, 'ABC'[i])).join('')}${marker(anchor, 'D')}${marker(point, '')}`
+  base.set(live && Boolean(globalThis.geodesic),bounds)
   $('value').textContent = r.pm25.toFixed(2)
   for (const [key, value] of [
     ['ระยะผู้ใช้ถึง D', Math.round(r.distanceM) + ' ม.'],
@@ -117,6 +109,8 @@ function draw() {
     .map((n, i) => 'ABCD'[i] + ' · ' + n.id)
     .join('   /   ')
 }
+toggle.setAttribute('aria-pressed', 'true')
+toggle.textContent = 'ซ่อนชั้นความเข้มข้น'
 toggle.onclick = () => {
   heat = !heat
   toggle.setAttribute('aria-pressed', String(heat))
@@ -130,6 +124,8 @@ let closed = false,
   timer
 function clear() {
   results = []
+  $('overview').replaceChildren()
+  base.set(false,[-320,-480,10640,8960])
   if (viewer) $('to-user').href = '/'
   for (const key of ['place', 'plot', 'metrics', 'detail', 'stations'])
     $(key).replaceChildren()
@@ -187,6 +183,7 @@ function showSession(until) {
   expiresAt = until
   clearTimeout(expiry)
   const active = until > Date.now()
+  $('sample').hidden = active
   $('unlock').hidden = active
   $('exit').hidden = !active
   $('switch').hidden = !active
@@ -204,9 +201,10 @@ function expire(reason) {
   clear()
   showSession(0)
   live = false
-  $('label').textContent = 'ข้อมูลจำลอง'
+  $('label').textContent = 'Air4Thai · รอเข้าสู่ระบบ'
   $('notice').textContent = reason
-  load()
+  $('status').textContent = 'เปิดข้อมูลจริงด้วยสิทธิ์เจ้าของ หรือเลือกชุดทดสอบจำลอง'
+  $('sample').hidden = false
 }
 async function post(action, data) {
   return fetch('/engine/' + action, {
@@ -242,6 +240,19 @@ async function load() {
     if (closed || request !== loadId) return
     const id = place.value
     results = data.results
+    const valid = results.filter(r=>r.status==='ok')
+    const values = valid.map(r=>r.pm25)
+    const errors = valid.map(r=>r.error).filter(Number.isFinite)
+    $('overview').replaceChildren()
+    for(const [label,value] of [
+      ['พื้นที่มีผลคำนวณ', valid.length+' / '+results.length],
+      ['ช่วง PM2.5 (µg/m³)',values.length ? Math.min(...values).toFixed(1)+' – '+Math.max(...values).toFixed(1) : '—'],
+      ['ค่าเฉลี่ย |ค่าที่ D วัด − ประมาณ|', errors.length ? (errors.reduce((a,b)=>a+b,0)/errors.length).toFixed(2)+' µg/m³' : '—'],
+      ['แหล่งข้อมูล',live ? 'Air4Thai' : 'ชุดทดสอบจำลอง']
+    ]) {
+      const card=document.createElement('article'), name=document.createElement('span'), number=document.createElement('strong')
+      name.textContent=label;number.textContent=value;card.append(name,number);$('overview').append(card)
+    }
     if (live) {
       const cells = results
         .filter((r) => r.status === 'ok')
@@ -269,6 +280,7 @@ async function load() {
       $('stations').replaceChildren()
       if (viewer) $('to-user').href = '/'
       $('plot').replaceChildren()
+      base.set(false,[-320,-480,10640,8960])
       $('metrics').replaceChildren()
       $('detail').textContent = 'เลือกจุดประเมินอีกครั้ง'
       $('value').textContent = '—'
@@ -294,6 +306,8 @@ window.addEventListener('pageshow', (e) => {
 })
 if (viewer) {
   $('to-user').hidden = false
+  $('sample').hidden = false
+  $('sample').onclick = () => {live=false;clear();$('label').textContent='ข้อมูลจำลอง';load()}
   $('unlock').onclick = () => {
     $('gate-error').textContent = ''
     $('gate').showModal()
@@ -349,7 +363,7 @@ if (viewer) {
     } catch {
       $('notice').textContent = 'ตรวจเซสชันไม่ได้ กรุณาโหลดหน้าใหม่หากต้องการดูข้อมูลจริง'
     }
-    load()
+    $('status').textContent = 'เปิดข้อมูล Air4Thai ด้วยสิทธิ์เจ้าของ หรือเลือกชุดทดสอบจำลอง'
   })()
 } else {
   fetch('/api/v1/core/mode')

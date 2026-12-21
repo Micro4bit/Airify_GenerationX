@@ -27,10 +27,13 @@ export function packageSite(folder) {
   ])
     copy('deploy/hostatom/' + file, file)
   copy('apps/user/index.html', 'web.html')
+  copy('node_modules/geographiclib-geodesic/geographiclib-geodesic.min.js','public/geographiclib.js')
+  copy('node_modules/geographiclib-geodesic/LICENSE.txt','public/geographiclib-LICENSE.txt')
   for (const file of ['app.js', 'account.js', 'trial.js', 'account.css'])
     copy('apps/user/' + file, 'public/' + file)
   for (const file of [
     'areas.js',
+    'basemap.js',
     'dose.js',
     'snapshot.js',
     'auth-client.js',

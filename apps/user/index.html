@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="referrer" content="no-referrer" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>การรับสัมผัสฝุ่น · Airify</title>
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/account.css" />
@@ -34,6 +34,11 @@
             <h2 id="region">แผนที่ความเข้มข้น</h2>
             <span class="badge">1 กม.</span>
           </div>
+          <div class="map-tools" id="map-tools" hidden>
+          <button type="button" data-map-in aria-label="ซูมเข้า">+</button><button type="button" data-map-out aria-label="ซูมออก">−</button><button type="button" data-map-reset>กลับพื้นที่นำร่อง</button>
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+          <span data-map-status role="status"></span>
+        </div>
           <svg
             id="map"
             viewBox="-620 -620 11240 9240"
@@ -132,6 +137,7 @@
       </section>
     </main>
 
+    <script src="/geographiclib.js"></script>
     <script type="module" src="/app.js"></script>
     <script type="module" src="/account.js"></script>
   </body>

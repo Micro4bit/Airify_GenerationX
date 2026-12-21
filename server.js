@@ -13,6 +13,9 @@ import { engineView } from './services/engine-view.js'
 import { trialAccounts } from './services/trial.js'
 import { areaCache } from './services/area-cache.js'
 const SHARED_ASSETS = new Map([
+  ['/basemap.js', ['text/javascript; charset=utf-8', resolve('apps/shared/basemap.js')]],
+  ['/geographiclib.js', ['text/javascript; charset=utf-8', resolve('node_modules/geographiclib-geodesic/geographiclib-geodesic.min.js')]],
+  ['/geographiclib-LICENSE.txt', ['text/plain; charset=utf-8', resolve('node_modules/geographiclib-geodesic/LICENSE.txt')]],
   [
     '/areas.js',
     ['text/javascript; charset=utf-8', resolve('apps/shared/areas.js')],
@@ -534,13 +537,13 @@ export function endpoint(app, getSnapshot, options = {}) {
     const pathname = url.pathname
 
     res.setHeader('X-Content-Type-Options', 'nosniff')
-    res.setHeader('Referrer-Policy', 'no-referrer')
+    res.setHeader('Referrer-Policy', pathname === '/' || pathname === '/engine/' ? 'strict-origin-when-cross-origin' : 'no-referrer')
 
     if (trial) {
       res.setHeader('X-Robots-Tag', 'noindex, nofollow')
       res.setHeader(
         'Content-Security-Policy',
-        "default-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+        "default-src 'self'; img-src 'self' https://tile.openstreetmap.org; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
       )
       if (pathname === '/engine' || pathname.startsWith('/engine/'))
         return viewer(req, res, pathname)

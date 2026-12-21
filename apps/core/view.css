@@ -117,3 +117,9 @@ dd {
     max-height: 320px;
   }
 }
+.overview {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0}
+.overview:empty {display:none}
+.overview article {border:1px solid var(--line);padding:14px;border-radius:8px;min-width:0}
+.overview span {font-size:12px;display:block;color:var(--secondary)}
+.overview strong {display:block;font-size:20px;margin-top:8px;font-weight:500;color:var(--ink);overflow-wrap:anywhere}
+@media(max-width:760px){.overview{grid-template-columns:repeat(2,minmax(0,1fr))}.overview strong{font-size:17px}}

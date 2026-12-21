@@ -1,0 +1,1 @@
+{"source":"simulation","observedAt":"2026-12-20T08:00:00+07:00","method":"IDW-3","unit":"µg/m³","results":[{"id":"park","name":"สวนกลางเมือง","status":"ok","pm25":33.49363185345776},{"id":"river","name":"ริมแม่น้ำ","status":"ok","pm25":28.778810780742383},{"id":"market","name":"ตลาดเช้า","status":"ok","pm25":35.69497377064199}]}

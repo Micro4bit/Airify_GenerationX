@@ -1,16 +1,22 @@
 <!doctype html>
 <html lang="th">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width,initial-scale=1"
-  />
-  <title>การรับสัมผัสฝุ่น · Airify</title
-  ><link rel="stylesheet" href="/style.css" />
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>การรับสัมผัสฝุ่น · Airify</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/account.css" />
+  </head>
+  <body>
   <header class="user">
-    <div class="brand">Airify</div>
-    <span class="badge">ข้อมูลจำลอง</span>
+    <a class="brand" href="/">Airify</a>
+    <nav class="user-nav" aria-label="เมนูหลัก">
+      <span class="badge">ข้อมูลจำลอง</span>
+      <a id="account-link" href="/account">บัญชี</a>
+    </nav>
   </header>
-  <main class="user">
+  <main class="user" id="assessment">
     <p class="kicker">PM2.5 / PERSONAL EXPOSURE</p>
     <h1>ประเมินการรับสัมผัสฝุ่น</h1>
     <div class="freshness">
@@ -18,6 +24,19 @@
       <button id="reload">อัปเดตข้อมูล</button>
     </div>
     <div class="grid">
+      <section class="tinted">
+        <label>ตำแหน่งตัวอย่าง<select id="place" required></select></label>
+        <p class="meta" id="summary"></p>
+        <h2>ปริมาณรับสัมผัสเฉลี่ยต่อวัน</h2>
+        <output id="result" aria-live="polite">—</output>
+        <p>µg/kg/day</p>
+        <p class="note" id="scenario"></p>
+        <p class="meta">
+          ตัวอย่างนี้สมมติว่าความเข้มข้นของชั่วโมงที่เลือกคงที่ตลอดช่วงสัมผัสและเกิดซ้ำทุกวันตลอด 365
+          วัน คิดเฉพาะช่วงเวลาที่ระบุ
+        </p>
+        <p class="meta note">ใช้เพื่อทดสอบระบบเท่านั้น ข้อมูลส่วนตัวคำนวณในอุปกรณ์ของคุณ</p>
+      </section>
       <section class="parameters">
         <button id="edit" aria-controls="inputs" aria-expanded="false">
           ปรับข้อมูลการรับสัมผัส
@@ -55,20 +74,20 @@
           <button disabled>คำนวณ ADD</button>
         </form>
       </section>
-      <section class="tinted">
-        <label>ตำแหน่งตัวอย่าง<select id="place" required></select></label>
-        <p class="meta" id="summary"></p>
-        <h2>ปริมาณรับสัมผัสเฉลี่ยต่อวัน</h2>
-        <output id="result" aria-live="polite">—</output>
-        <p>µg/kg/day</p>
-        <p class="note" id="scenario"></p>
-        <p class="meta">
-          ตัวอย่างนี้สมมติว่าความเข้มข้นของชั่วโมงที่เลือกคงที่ตลอดช่วงสัมผัสและเกิดซ้ำทุกวันตลอด 365
-          วัน คิดเฉพาะช่วงเวลาที่ระบุ
-        </p>
-        <p class="meta note">ใช้เพื่อทดสอบระบบเท่านั้น ข้อมูลส่วนตัวคำนวณในอุปกรณ์ของคุณ</p>
-      </section>
     </div>
   </main>
+  <main class="user" id="account" hidden>
+    <section class="account-panel" aria-labelledby="account-title">
+      <h1 id="account-title" tabindex="-1">บัญชี Airify</h1>
+      <p id="account-description"></p>
+      <div id="account-controls"></div>
+      <p id="account-status" role="status"></p>
+      <p id="account-error" role="alert"></p>
+      <a class="account-link" href="/">กลับไปประเมินฝุ่น</a>
+    </section>
+  </main>
+  <p id="account-flash" class="user" role="status"></p>
   <script type="module" src="/app.js"></script>
+  <script type="module" src="/account.js"></script>
+  </body>
 </html>

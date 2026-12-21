@@ -10,7 +10,7 @@ Baseline สำหรับรันในเครื่องด้วยข�
 git clone https://github.com/Micro4bit/Airify_GenerationX.git
 cd Airify_GenerationX
 npm test
-npm start
+npm run start:demo
 ```
 
 | เปิดในเบราว์เซอร์ | สิ่งที่ลองได้ |
@@ -23,6 +23,14 @@ npm start
 
 [ดู Mobile Web](docs/user-390.png) · [การเปลี่ยนแปลงรุ่น 0.2](docs/PILOT-02.md) · [งานถัดไปสำหรับ AI Local](docs/LOCAL-002.md)
 
+## ระบบบัญชีในเครื่อง
+
+เปิด Docker แล้วรัน `supabase start` จาก root โดยใช้ Supabase CLI จากนั้นคัดลอก `.env.example` เป็น `.env` หากยังไม่มี ตั้ง `AFGX_AUTH_MODE=supabase`, `SUPABASE_URL=http://127.0.0.1:55321`, `SUPABASE_ANON_KEY` เป็นคีย์สาธารณะจาก `supabase status` และ `SUPABASE_MAIL_CAPTURE_URL=http://127.0.0.1:55324`
+
+รัน `npm run start:auth` แล้วเปิด User ที่ `http://127.0.0.1:4200` อ่านเมลยืนยันและกู้รหัสที่ Mailpit พอร์ต 55324 ผู้ใช้ทั่วไปเข้า CoreEngine ในโหมดบัญชีไม่ได้ ผู้ดูแลสิทธิ์ต้องกำหนดบทบาท `core_operator` ในฐานข้อมูล local
+
+ใช้ `npm run test:supabase` เมื่อต้องการตรวจบัญชี เมล การแยกข้อมูลผู้ใช้ และสิทธิ์ CoreEngine กับบริการ local หากไม่ได้ติดตั้ง CLI ไว้ใน `PATH` ให้ส่ง `SUPABASE_SERVICE_ROLE_KEY` ของระบบ local ให้คำสั่งทดสอบโดยตรง เก็บคีย์นี้ในเครื่องและใช้คีย์สาธารณะสำหรับเว็บกับแอป
+
 ## แอป iOS และ Android
 
 ทดสอบด้วย Node.js 24 โครง Expo ใช้ข้อมูลสาธารณะจำลองที่บรรจุในแอป แยก dependency ออกจากเว็บ
@@ -34,6 +42,8 @@ npm run mobile
 ```
 
 mobile:check ตรวจ TypeScript และ export JavaScript bundle ทั้ง iOS และ Android การติดตั้งบนอุปกรณ์และการลงนามเป็นงานแยก ใช้ npm run demo:export เพื่อสร้าง demo.json ใหม่เมื่อเปลี่ยน fixtures/hour.json
+
+สำหรับโหมดบัญชี ให้ใช้ `apps/mobile/.env.example` ตั้งค่า `apps/mobile/.env` ด้วย URL และคีย์สาธารณะของ Supabase ตัวเดียวกับเว็บ ตั้ง `EXPO_PUBLIC_SNAPSHOT_URL` เป็น URL ของ User API `/api/v1/snapshot` หากต้องการอ่านรอบข้อมูลเดียวกับเว็บ ใช้ native build ที่ลงทะเบียน scheme `airify-generationx` เพื่อรับลิงก์ยืนยันและกู้รหัส บน Android Emulator ใช้ `10.0.2.2` เพื่อเข้าถึงพอร์ตของเครื่องที่รันบริการ
 
 ## ทดสอบรอบใหม่
 

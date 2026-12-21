@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
+  BackHandler,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,8 +15,18 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { annualScenario } from '../shared/dose'
 import { validateSnapshot } from '../shared/snapshot'
 import demo from './demo.json'
+import { Account } from './Account'
+import { useAccount } from './useAccount'
 
-validateSnapshot(demo)
+type Snapshot = {
+  observedAt: string
+  results: Array<
+    { id: string; name: string } & (
+      | { status: 'ok'; pm25: number }
+      | { status: 'unavailable'; pm25: null }
+    )
+  >
+}
 const fields = {
   kg: 'น้ำหนักตัว (กก.)',
   hours: 'เวลาที่อยู่ในพื้นที่ต่อวัน (ชั่วโมง)',
@@ -25,9 +37,74 @@ const parse = (s: string) => Number(s.trim().replace(',', '.'))
 
 export default function App() {
   const [area, setArea] = useState(0)
-  const [editing, setEditing] = useState(false)
+  const [tab, setTab] = useState(0)
   const [inputs, setInputs] = useState({ kg: '70', hours: '1', rate: '0.5' })
-  const row = demo.results[area]
+  const [snapshot, setSnapshot] = useState<Snapshot>(() =>
+    validateSnapshot(demo),
+  )
+  const [snapshotNotice, setSnapshotNotice] = useState('')
+  const [loadingSnapshot, setLoadingSnapshot] = useState(false)
+  const snapshotUrl = process.env.EXPO_PUBLIC_SNAPSHOT_URL
+  const editing = tab === 1
+  const openArea = useCallback(() => setTab(0), [])
+  const openAccount = useCallback(() => setTab(2), [])
+  const clearPrivate = useCallback(() => {
+    setArea(0)
+    setInputs({ kg: '70', hours: '1', rate: '0.5' })
+  }, [])
+  const account = useAccount(openAccount, openArea, clearPrivate)
+
+  const refresh = useCallback(async () => {
+    if (!snapshotUrl) return
+    setLoadingSnapshot(true)
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 6000)
+    try {
+      const response = await fetch(snapshotUrl, {
+        signal: controller.signal,
+        credentials: 'omit',
+      })
+      if (!response.ok) throw Error('Snapshot unavailable')
+      const next: Snapshot = validateSnapshot(await response.json())
+      setSnapshot(next)
+      setSnapshotNotice('')
+    } catch {
+      setSnapshotNotice('อัปเดตข้อมูลไม่ได้ กำลังแสดงผลจำลองชุดล่าสุดที่มี')
+    } finally {
+      clearTimeout(timer)
+      setLoadingSnapshot(false)
+    }
+  }, [snapshotUrl])
+
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
+  const { busy, form, go, setPassword, setOtp } = account
+  useEffect(() => {
+    if (tab !== 2) {
+      setPassword('')
+      setOtp('')
+    }
+  }, [setOtp, setPassword, tab])
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      () => {
+        if (tab === 0) return false
+        if (tab === 2 && busy) return true
+        if (tab === 2 && form !== 'login' && form !== 'reset') go('login')
+        else {
+          Keyboard.dismiss()
+          openArea()
+        }
+        return true
+      },
+    )
+    return () => subscription.remove()
+  }, [busy, form, go, openArea, tab])
+
+  const row = snapshot.results[area] ?? snapshot.results[0]
   const [kg, hours, rate] = [
     parse(inputs.kg),
     parse(inputs.hours),
@@ -50,70 +127,101 @@ export default function App() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <ScrollView
+            key={tab === 2 ? 'account' : 'assessment'}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={s.content}
           >
             <View style={s.line}>
               <Text style={s.brand}>Airify</Text>
-              <Text style={s.badge}>จำลอง • ออฟไลน์</Text>
-            </View>
-            <Text style={s.title}>{row.name}</Text>
-            <Text style={s.label}>{demo.observedAt}</Text>
-            <View style={s.card}>
-              <Text style={s.label}>PM2.5 · µg/m³</Text>
-              <Text style={s.number}>{ready ? row.pm25.toFixed(2) : '—'}</Text>
-              <Text style={s.label}>ADD · µg/kg/day</Text>
-              <Text accessibilityLiveRegion="polite" style={s.dose}>
-                {dose}
+              <Text style={s.badge}>
+                {snapshot === demo ? 'จำลอง • ออฟไลน์' : 'ข้อมูลฝุ่นจำลอง'}
               </Text>
-              {!ready && <Text>ไม่มีข้อมูลสำหรับจุดนี้</Text>}
-              {!valid && <Text>กรอกค่าบวกและเวลาไม่เกิน 24 ชั่วโมง</Text>}
             </View>
-            {editing
-              ? keys.map((key) => (
-                  <View key={key}>
-                    <Text style={s.label}>{fields[key]}</Text>
-                    <TextInput
-                      accessibilityLabel={fields[key]}
-                      value={inputs[key]}
-                      style={s.input}
-                      keyboardType="decimal-pad"
-                      onChangeText={(value) =>
-                        setInputs((prev) => ({ ...prev, [key]: value }))
-                      }
-                    />
-                  </View>
-                ))
-              : demo.results.map((point, i) => (
+            {tab === 2 ? (
+              <Account account={account} />
+            ) : (
+              <>
+                <Text style={s.title}>{row.name}</Text>
+                <Text style={s.label}>{snapshot.observedAt}</Text>
+                <View style={s.card}>
+                  <Text style={s.label}>PM2.5 · µg/m³</Text>
+                  <Text style={s.number}>
+                    {ready ? row.pm25.toFixed(2) : '—'}
+                  </Text>
+                  <Text style={s.label}>ADD · µg/kg/day</Text>
+                  <Text accessibilityLiveRegion="polite" style={s.dose}>
+                    {dose}
+                  </Text>
+                  {!ready && <Text>ไม่มีข้อมูลสำหรับจุดนี้</Text>}
+                  {!valid && <Text>กรอกค่าบวกและเวลาไม่เกิน 24 ชั่วโมง</Text>}
+                </View>
+                {editing
+                  ? keys.map((key) => (
+                      <View key={key}>
+                        <Text style={s.label}>{fields[key]}</Text>
+                        <TextInput
+                          accessibilityLabel={fields[key]}
+                          value={inputs[key]}
+                          style={s.input}
+                          keyboardType="decimal-pad"
+                          onChangeText={(value) =>
+                            setInputs((prev) => ({ ...prev, [key]: value }))
+                          }
+                        />
+                      </View>
+                    ))
+                  : snapshot.results.map((point, i) => (
+                      <Pressable
+                        key={point.id}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: point.id === row.id }}
+                        onPress={() => setArea(i)}
+                        style={[s.choice, point.id === row.id && s.selected]}
+                      >
+                        <Text style={s.text}>{point.name}</Text>
+                        <Text style={s.link}>
+                          {point.id === row.id ? '✓ เลือกแล้ว' : 'เลือก'}
+                        </Text>
+                      </Pressable>
+                    ))}
+                <Text style={s.label}>
+                  สมมติให้รับสัมผัสช่วงเดิมทุกวัน 365 วัน ข้อมูลใช้ทดสอบเท่านั้น
+                </Text>
+                {snapshotNotice ? (
+                  <Text accessibilityLiveRegion="polite" style={s.label}>
+                    {snapshotNotice}
+                  </Text>
+                ) : null}
+                {snapshotUrl && (
                   <Pressable
-                    key={point.id}
                     accessibilityRole="button"
-                    accessibilityState={{ selected: i === area }}
-                    onPress={() => setArea(i)}
-                    style={[s.choice, i === area && s.selected]}
+                    disabled={loadingSnapshot}
+                    style={s.choice}
+                    onPress={() => void refresh()}
                   >
-                    <Text style={s.text}>{point.name}</Text>
                     <Text style={s.link}>
-                      {i === area ? '✓ เลือกแล้ว' : 'เลือก'}
+                      {loadingSnapshot
+                        ? 'กำลังอัปเดตข้อมูล'
+                        : 'อัปเดตข้อมูลจำลอง'}
                     </Text>
                   </Pressable>
-                ))}
-            <Text style={s.label}>
-              สมมติให้รับสัมผัสช่วงเดิมทุกวัน 365 วัน ข้อมูลใช้ทดสอบเท่านั้น
-            </Text>
+                )}
+              </>
+            )}
           </ScrollView>
           <View style={s.tabs}>
-            {['พื้นที่', 'ตั้งค่า ADD'].map((label, i) => (
+            {['พื้นที่', 'ตั้งค่า ADD', 'บัญชี'].map((label, i) => (
               <Pressable
                 key={label}
                 accessibilityRole="tab"
-                accessibilityState={{ selected: editing === Boolean(i) }}
+                accessibilityState={{ selected: tab === i }}
                 style={s.tab}
-                onPress={() => setEditing(Boolean(i))}
+                onPress={() => {
+                  Keyboard.dismiss()
+                  setTab(i)
+                }}
               >
-                <Text style={editing === Boolean(i) ? s.link : s.text}>
-                  {label}
-                </Text>
+                <Text style={tab === i ? s.link : s.text}>{label}</Text>
               </Pressable>
             ))}
           </View>

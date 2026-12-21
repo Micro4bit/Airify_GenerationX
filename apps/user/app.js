@@ -1,7 +1,7 @@
 import { validateSnapshot } from '/snapshot.js'
 import { annualScenario } from '/dose.js'
 const $ = (id) => document.getElementById(id)
-const form = document.querySelector('form')
+const form = $('inputs')
 const place = $('place')
 let results = []
 function render() {
@@ -47,12 +47,19 @@ $('edit').onclick = () => {
   const expanded = $('edit').getAttribute('aria-expanded') === 'true'
   $('edit').setAttribute('aria-expanded', String(!expanded))
 }
+document.addEventListener('airify:account-cleared', () => {
+  form.reset()
+  place.selectedIndex = 0
+  $('edit').setAttribute('aria-expanded', 'false')
+  render()
+})
 let last
 async function load() {
   if ($('reload').disabled) return
   $('reload').disabled = true
   try {
     const res = await fetch('/api/v1/snapshot', {
+      credentials: 'omit',
       signal: AbortSignal.timeout(5000),
     })
     if (!res.ok) throw Error()

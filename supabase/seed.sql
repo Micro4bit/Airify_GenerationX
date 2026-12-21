@@ -1,0 +1,2 @@
+-- Keep repository seed free of personal emails, passwords, or secrets.
+-- Local test accounts are provisioned ephemerally by local test scripts.

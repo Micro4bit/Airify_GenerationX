@@ -6,16 +6,45 @@
   />
   <title>CoreEngine · Airify</title
   ><link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="./view.css" />
   <header>
     <div class="brand">Airify / CoreEngine</div>
     <span class="badge" id="label">ข้อมูลจำลอง</span>
+    <a href="/" id="to-user" hidden>เปิดหน้า User</a>
     <button type="button" id="exit" hidden>ออกจากระบบ</button>
   </header>
   <main>
     <p class="kicker">01 / CORE ENGINE</p>
     <h1>ตรวจสอบพื้นที่คำนวณ</h1>
     <p id="status" class="meta" role="status">กำลังโหลดข้อมูล…</p>
-    <button hidden type="button" id="switch">ดูข้อมูล Air4Thai</button>
+    <div class="tools">
+      <button hidden type="button" id="switch">ดูข้อมูล Air4Thai</button>
+      <button hidden type="button" id="unlock">เปิดข้อมูลจริงสำหรับเจ้าของ</button>
+      <button hidden type="button" id="refresh">อัปเดตรอบข้อมูล</button>
+    </div>
+    <p id="notice" role="status"></p>
+    <dialog id="gate">
+      <form id="gate-form" method="dialog">
+        <h2>เปิดผลคำนวณ Air4Thai</h2>
+        <p class="meta">
+          สำหรับเจ้าของระบบเท่านั้น ใช้กุญแจ AFGX_CORE_VIEW_KEY ใน Render เพื่อดูข้อมูลได้ 30
+          นาที
+        </p>
+        <label
+          >กุญแจสำหรับดูข้อมูล<input
+            id="view-key"
+            type="password"
+            autocomplete="off"
+            required
+            maxlength="64"
+        /></label>
+        <p role="alert" id="gate-error"></p>
+        <div class="tools">
+          <button type="button" id="cancel">ยกเลิก</button
+          ><button type="submit" id="enter">เปิดข้อมูล</button>
+        </div>
+      </form>
+    </dialog>
     <div class="grid">
       <section class="tinted">
         <div class="row">
@@ -41,10 +70,11 @@
         <button id="toggle" aria-pressed="false">แสดงชั้นความเข้มข้น</button>
       </section>
     </div>
+    <div id="stations"></div>
     <p class="meta note">
       IDW · สีเข้มหมายถึงค่าฝุ่นสูงขึ้นในสามเหลี่ยมนี้ ระยะระหว่างศูนย์กลางช่อง 1 กม. ค่าที่ D
       ใช้ตรวจสอบเท่านั้น
     </p>
   </main>
-  <script type="module" src="/app.js"></script>
+  <script type="module" src="./app.js"></script>
 </html>

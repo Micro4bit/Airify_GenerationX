@@ -31,7 +31,7 @@ export function publish(input, dir = 'data') {
   return true
 }
 
-if (pathToFileURL(process.argv[1]).href === import.meta.url) {
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const changed = publish(JSON.parse(readFileSync(process.argv[2], 'utf8')))
   console.log(changed ? 'Published simulation' : 'Already current')
 }

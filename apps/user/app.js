@@ -231,6 +231,8 @@ async function load(initial = false) {
     )
       setSource('air4thai')
     else $('source').textContent = 'ข้อมูลจำลอง'
+    // Retain the requested ID through cold starts and never substitute another area.
+    chosen = new URLSearchParams(location.hash.slice(1)).get('area') || null
   } else void checkSource()
   try {
     const res = await read('/api/v2/areas?source=' + source)

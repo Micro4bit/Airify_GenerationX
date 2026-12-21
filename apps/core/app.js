@@ -1,4 +1,14 @@
 const $ = (id) => document.getElementById(id)
+const viewer = location.pathname === '/engine/'
+let expiry,
+  loadId = 0,
+  expiresAt = 0
+const timeLabel = (stamp) =>
+  new Intl.DateTimeFormat('th-TH', {
+    timeZone: 'Asia/Bangkok',
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(stamp))
 const place = $('place')
 const toggle = $('toggle')
 let results = [],
@@ -32,6 +42,14 @@ function marker(p, letter) {
 }
 function draw() {
   const r = results[place.selectedIndex]
+  $('stations').replaceChildren()
+  if (viewer)
+    $('to-user').href = r
+      ? '/?source=' +
+        (live ? 'air4thai' : 'simulation') +
+        '#area=' +
+        encodeURIComponent(r.point.id)
+      : '/'
   if (!r) return
   $('metrics').replaceChildren()
   $('plot').replaceChildren()
@@ -42,6 +60,17 @@ function draw() {
     return
   }
   const { nodes, point, anchor, cells } = r
+  for (const [i, node] of [...nodes, anchor].entries()) {
+    const tile = document.createElement('article')
+    const number = document.createElement('strong')
+    number.textContent = node.pm25.toFixed(2)
+    tile.append(
+      (i === 3 ? 'Anchor D' : 'สถานี ' + 'ABC'[i]) + ' · ' + node.id,
+      number,
+      'µg/m³ · ' + (i === 3 ? 'ใช้ตรวจสอบ' : 'ใช้คำนวณ'),
+    )
+    $('stations').append(tile)
+  }
   const polygon = nodes.map(xy).join(' ')
   const box = nodes.map(xy)
   const x0 = Math.min(-320, ...box.map((p) => p[0] - 750)),
@@ -101,12 +130,17 @@ let closed = false,
   timer
 function clear() {
   results = []
-  for (const key of ['place', 'plot', 'metrics', 'detail'])
+  if (viewer) $('to-user').href = '/'
+  for (const key of ['place', 'plot', 'metrics', 'detail', 'stations'])
     $(key).replaceChildren()
   $('value').textContent = '—'
   toggle.disabled = true
 }
 function end(message) {
+  loadId++
+  clearTimeout(expiry)
+  $('refresh').hidden = true
+  $('unlock').hidden = true
   closed = true
   clearTimeout(timer)
   clear()
@@ -116,6 +150,19 @@ function end(message) {
   $('exit').textContent = 'กลับไปเข้าสู่ระบบ'
 }
 $('exit').onclick = async () => {
+  if (viewer) {
+    expire('ปิดข้อมูลแล้ว')
+    try {
+      const res = await post('logout', {})
+      if (!res.ok) throw Error()
+      $('notice').textContent = 'ออกจากระบบแล้ว'
+    } catch {
+      $('notice').textContent =
+        'ล้างข้อมูลบนหน้าจอแล้ว แต่ยังยืนยันการออกจากระบบไม่ได้ โปรดลองอีกครั้ง'
+      $('exit').hidden = false
+    }
+    return
+  }
   end('ปิดข้อมูลแล้ว')
   try {
     const res = await fetch('/api/v1/core/logout', {
@@ -129,28 +176,70 @@ $('exit').onclick = async () => {
   }
 }
 $('switch').onclick = () => {
-  if (loading || closed) return
+  if (loading || closed || (viewer && Date.now() >= expiresAt)) return
   live = !live
   clear()
   $('label').textContent = live ? 'Air4Thai · ค่าประมาณ' : 'ข้อมูลจำลอง'
   $('switch').textContent = live ? 'กลับไปข้อมูลจำลอง' : 'ดูข้อมูล Air4Thai'
   load()
 }
+function showSession(until) {
+  expiresAt = until
+  clearTimeout(expiry)
+  const active = until > Date.now()
+  $('unlock').hidden = active
+  $('exit').hidden = !active
+  $('switch').hidden = !active
+  $('refresh').hidden = !active
+  if (active)
+    expiry = setTimeout(
+      () => expire('เซสชันสิ้นสุดแล้ว'),
+      Math.max(1, until - Date.now()),
+    )
+}
+function expire(reason) {
+  loadId++
+  loading = false
+  clearTimeout(timer)
+  clear()
+  showSession(0)
+  live = false
+  $('label').textContent = 'ข้อมูลจำลอง'
+  $('notice').textContent = reason
+  load()
+}
+async function post(action, data) {
+  return fetch('/engine/' + action, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+    signal: AbortSignal.timeout(15000),
+  })
+}
 async function load() {
   if (closed || loading) return
   clearTimeout(timer)
   loading = true
+  const request = ++loadId
   try {
     const res = await fetch(
-      live ? '/api/v2/areas?source=air4thai' : '/api/v1/snapshot',
+      viewer
+        ? live
+          ? '/engine/live'
+          : '/engine/sample'
+        : live
+          ? '/api/v2/areas?source=air4thai'
+          : '/api/v1/snapshot',
       { cache: 'no-store', signal: AbortSignal.timeout(5000) },
     )
-    if (closed) return
+    if (closed || request !== loadId) return
+    if (viewer && live && [401, 403].includes(res.status))
+      return expire('กรุณาเปิดข้อมูลจริงอีกครั้ง')
     if ([401, 403].includes(res.status))
       return end(res.status === 401 ? 'เซสชันหมดอายุ' : 'ไม่มีสิทธิ์เข้าถึง CoreEngine')
     if (!res.ok) throw Error()
     const data = await res.json()
-    if (closed) return
+    if (closed || request !== loadId) return
     const id = place.value
     results = data.results
     if (live) {
@@ -164,15 +253,21 @@ async function load() {
     )
     place.selectedIndex = id
       ? results.findIndex((r) => r.point.id === id)
-      : results.findIndex((r) => r.status === 'ok')
+      : live &&
+          results.some((r) => r.point.id === 'bkk-E6' && r.status === 'ok')
+        ? results.findIndex((r) => r.point.id === 'bkk-E6')
+        : results.findIndex((r) => r.status === 'ok')
     $('status').textContent =
       'รอบข้อมูล ' +
-      data.observedAt +
+      timeLabel(data.observedAt) +
+      ' น. เวลาไทย' +
       ' · IDW / 3 สถานี' +
       (live && Date.now() - Date.parse(data.observedAt) > 7200000
         ? ' · ข้อมูลเก่า'
         : '')
     if (place.selectedIndex < 0) {
+      $('stations').replaceChildren()
+      if (viewer) $('to-user').href = '/'
       $('plot').replaceChildren()
       $('metrics').replaceChildren()
       $('detail').textContent = 'เลือกจุดประเมินอีกครั้ง'
@@ -180,29 +275,94 @@ async function load() {
       toggle.disabled = true
     } else draw()
   } catch {
+    if (request !== loadId) return
+    if (viewer && live) clear()
     if (!closed)
       $('status').textContent = results.length
         ? 'อัปเดตไม่ได้ · ข้อมูลเดิมอาจล้าสมัย'
         : 'ยังไม่มีข้อมูลรอบที่พร้อมใช้งาน'
   } finally {
-    loading = false
-    if (!closed) timer = setTimeout(load, 60000)
+    if (request === loadId) {
+      loading = false
+      if (!closed && (!viewer || live)) timer = setTimeout(load, 60000)
+    }
   }
 }
 window.addEventListener('pagehide', () => end('ปิดข้อมูลแล้ว'))
 window.addEventListener('pageshow', (e) => {
   if (e.persisted) location.reload()
 })
-fetch('/api/v1/core/mode')
-  .then((r) => r.json())
-  .then((v) => {
-    if (!closed) $('exit').hidden = !v.protected
-  })
-  .catch(() => {})
-fetch('/api/v2/status')
-  .then((r) => r.json())
-  .then((v) => {
-    if (!closed) $('switch').hidden = !v.enabled
-  })
-  .catch(() => {})
-load()
+if (viewer) {
+  $('to-user').hidden = false
+  $('unlock').onclick = () => {
+    $('gate-error').textContent = ''
+    $('gate').showModal()
+    $('view-key').focus()
+  }
+  const gate = $('gate')
+  gate.onclose = () => {
+    $('view-key').value = ''
+  }
+  $('cancel').onclick = () => gate.close()
+  $('refresh').onclick = () => load()
+  $('gate-form').onsubmit = async (e) => {
+    e.preventDefault()
+    if ($('enter').disabled) return
+    $('enter').disabled = true
+    $('gate-error').textContent = ''
+    try {
+      const req = post('unlock', { key: $('view-key').value.trim() })
+      $('view-key').value = ''
+      const res = await req
+      if (!res.ok) {
+        $('gate-error').textContent =
+          res.status === 429 ? 'กรุณารอ 1 นาทีแล้วลองใหม่' : 'ตรวจสอบกุญแจอีกครั้ง'
+        return
+      }
+      const { expiresAt } = await res.json()
+      if (closed) return
+      gate.close()
+      $('notice').textContent = ''
+      showSession(expiresAt)
+      loadId++
+      loading = false
+      if (!live) $('switch').click()
+    } catch {
+      $('gate-error').textContent = 'เชื่อมต่อไม่ได้ กรุณาลองอีกครั้ง'
+    } finally {
+      $('enter').disabled = false
+    }
+  }
+  ;(async () => {
+    try {
+      const res = await fetch('/engine/access', {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(7000),
+      })
+      if (!res.ok) throw Error()
+      const access = await res.json()
+      if (closed) return
+      if (access.enabled) {
+        showSession(access.expiresAt)
+        if (access.expiresAt > Date.now()) return $('switch').click()
+      }
+    } catch {
+      $('notice').textContent = 'ตรวจเซสชันไม่ได้ กรุณาโหลดหน้าใหม่หากต้องการดูข้อมูลจริง'
+    }
+    load()
+  })()
+} else {
+  fetch('/api/v1/core/mode')
+    .then((r) => r.json())
+    .then((v) => {
+      if (!closed) $('exit').hidden = !v.protected
+    })
+    .catch(() => {})
+  fetch('/api/v2/status')
+    .then((r) => r.json())
+    .then((v) => {
+      if (!closed) $('switch').hidden = !v.enabled
+    })
+    .catch(() => {})
+  load()
+}

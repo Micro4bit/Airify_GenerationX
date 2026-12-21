@@ -9,6 +9,7 @@ import { isPublicClientKey } from './apps/shared/auth-client.js'
 import { publicView } from './engine/core.js'
 import { publish } from './engine/publish.js'
 
+import { engineView } from './services/engine-view.js'
 import { trialAccounts } from './services/trial.js'
 import { areaCache } from './services/area-cache.js'
 const SHARED_ASSETS = new Map([
@@ -512,6 +513,15 @@ export function endpoint(app, getSnapshot, options = {}) {
       : null
   if (app === 'core' && auth.mode === 'trial')
     throw Error('Public trial cannot serve Core')
+  const viewer = trial
+    ? engineView({
+        key: options.viewKey,
+        secure: options.secure,
+        hostname: options.hostname,
+        areas: options.areas,
+        now: options.now,
+      })
+    : null
   const coreProtected = app === 'core' && auth.mode === 'supabase'
 
   return createServer(async (req, res) => {
@@ -532,6 +542,8 @@ export function endpoint(app, getSnapshot, options = {}) {
         'Content-Security-Policy',
         "default-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
       )
+      if (pathname === '/engine' || pathname.startsWith('/engine/'))
+        return viewer(req, res, pathname)
       if (pathname.startsWith('/api/trial/'))
         return trial(req, res, pathname.slice('/api/trial/'.length))
     }
@@ -747,6 +759,7 @@ if (
     endpoint('user', () => current, {
       auth,
       secure: hosted,
+      viewKey: process.env.AFGX_CORE_VIEW_KEY,
       hostname: hosted ? process.env.RENDER_EXTERNAL_HOSTNAME : null,
       areas,
     }).listen(port, hosted ? '0.0.0.0' : '127.0.0.1', () =>

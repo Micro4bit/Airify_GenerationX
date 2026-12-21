@@ -1,6 +1,6 @@
 # Airify GenerationX · AFGX 0.4
 
-[CoreEngine](https://airify-generationx.onrender.com/engine/) · [User](https://airify-generationx.onrender.com/) · [สมัครด้วยชื่อสมมติ](https://airify-generationx.onrender.com/signup) · [เข้าสู่ระบบ](https://airify-generationx.onrender.com/login)
+[CoreEngine](https://airify-generationx.onrender.com/engine/) · [User (HostAtom)](https://airify.micro4bit.com/) · [สมัครด้วยชื่อสมมติ](https://airify.micro4bit.com/signup) · [เข้าสู่ระบบ](https://airify.micro4bit.com/login) · [User (Render)](https://airify-generationx.onrender.com/)
 
 เว็บนำร่องแสดงแผนที่ PM2.5 และคำนวณ ADD ในเครื่องผู้ใช้ มี [รายงานการเปลี่ยนแปลง ขอบเขตข้อมูล และวิธีเปิดเว็บทดลอง](docs/WEB-PILOT-03.md)
 

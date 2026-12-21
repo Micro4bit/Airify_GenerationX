@@ -2,6 +2,15 @@
 
 ปลายทางคือ [airify.micro4bit.com](https://airify.micro4bit.com/) เท่านั้น ตรวจหัวข้อเว็บหลังติดตั้งให้เห็น Airify หน้า “ประเมินการรับสัมผัสฝุ่น” และเปิด [healthz](https://airify.micro4bit.com/healthz) เพื่อตรวจว่าส่ง host เป็น hostatom และ snapshotReady เป็น true เอกสารนี้อธิบายวิธีติดตั้ง การเผยแพร่โค้ดบน GitHub แยกจากการสลับเว็บไซต์จริง
 
+## สถานะติดตั้ง 21 ธันวาคม 2569
+
+- เปิดใช้งานจริงแล้วที่ https://airify.micro4bit.com/ ผ่าน Plesk ของ HostAtom รุ่น PHP 8.4.29 ใช้ Git branch `release/hostatom-031` แบบ Manual, deployment directory `/airify-gx-release-031`, Document Root `airify-gx-release-031/public`
+- Scheduled Task ใช้ PHP CLI 8.4.29 รัน `airify-gx-release-031/sync.php` ที่ `7,24,44 * * * *` ตามเวลาไทย งาน Run Now ผ่านและตรวจ snapshot 2026-12-21T16:00:00Z
+- ตรวจ /healthz ได้ 200, host=hostatom, snapshotReady=true; UI แสดง 105 ช่อง รอบ 23.00 น. ค่า PM2.5 19.09 และ ADD 0.136 ที่ bkk-E6 ด้วยค่าตั้งต้น /gateway.php และ /sync.php ตอบ 404
+- เก็บเว็บเดิมไว้ที่ Document Root `airify.micro4bit.com` และ ZIP สำรอง `airify-legacy-before-generationx-20261221.zip` ใน Home directory ที่ไม่ได้เปิดผ่านเว็บ ไม่แก้ฐานข้อมูลเก่าหรือเว็บไซต์ micro4bit.com
+- CoreEngine รุ่น 0.4 อยู่บน Render เหมือนเดิม ส่วน HostAtom ใช้ bundle 0.3.1 ลิงก์จาก CoreEngine ไปยังพื้นที่เดียวกันใช้ User บน Render ในรุ่นนี้ แอป Mobile ใช้ API สาธารณะ HostAtom ได้หลังตรวจ readiness ทุกครั้ง
+- ยังต้องติดตามงานซิงก์ที่ทำงานเองในชั่วโมงถัดไป บัญชีอยู่ใน RAM ของ Render ตามเงื่อนไขเดิม ยังไม่ได้ทดสอบโหลด 10,000 คน
+
 ## สิ่งที่เปลี่ยนจาก 0.3
 
 - เพิ่ม `deploy/hostatom` สำหรับ PHP 8.4 เปิด cURL และ HTTPS พร้อม `scripts/build-hostatom.js` และคำสั่ง `npm run build:hostatom` ใน package.json เพื่อสร้างชุดติดตั้งที่มีเฉพาะไฟล์ที่ใช้จริง เพิ่มการทดสอบใน tests/hostatom.test.js และ tests/hostatom-cache.php

@@ -8,7 +8,7 @@
 - Scheduled Task ใช้ PHP CLI 8.4.29 รัน `airify-gx-release-031/sync.php` ที่ `7,24,44 * * * *` ตามเวลาไทย งาน Run Now ผ่านและตรวจ snapshot 2026-12-21T16:00:00Z
 - ตรวจ /healthz ได้ 200, host=hostatom, snapshotReady=true; UI แสดง 105 ช่อง รอบ 23.00 น. ค่า PM2.5 19.09 และ ADD 0.136 ที่ bkk-E6 ด้วยค่าตั้งต้น /gateway.php และ /sync.php ตอบ 404
 - เก็บเว็บเดิมไว้ที่ Document Root `airify.micro4bit.com` และ ZIP สำรอง `airify-legacy-before-generationx-20261221.zip` ใน Home directory ที่ไม่ได้เปิดผ่านเว็บ ไม่แก้ฐานข้อมูลเก่าหรือเว็บไซต์ micro4bit.com
-- CoreEngine รุ่น 0.4 อยู่บน Render เหมือนเดิม ส่วน HostAtom ใช้ bundle 0.3.1 ลิงก์จาก CoreEngine ไปยังพื้นที่เดียวกันใช้ User บน Render ในรุ่นนี้ แอป Mobile ใช้ API สาธารณะ HostAtom ได้หลังตรวจ readiness ทุกครั้ง
+- CoreEngine รุ่น 0.4 อยู่บน Render เหมือนเดิม เตรียม patch 0.3.2 ให้ PHP ส่ง JSON ตอบกลับโดยรักษาชนิดข้อมูลเดิม (รวม favorites ว่างเป็น object) และนำการอ่าน #area ของ User 0.4 มาใช้กับ HostAtom แอป Mobile ใช้ API สาธารณะ HostAtom ได้หลังตรวจ readiness ทุกครั้ง
 - ยังต้องติดตามงานซิงก์ที่ทำงานเองในชั่วโมงถัดไป บัญชีอยู่ใน RAM ของ Render ตามเงื่อนไขเดิม ยังไม่ได้ทดสอบโหลด 10,000 คน
 
 ## สิ่งที่เปลี่ยนจาก 0.3

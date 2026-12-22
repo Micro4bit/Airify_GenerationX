@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <title>การรับสัมผัสฝุ่น · Airify</title>
+    <title>แผนที่คุณภาพอากาศ · Airify</title>
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/account.css" />
   </head>
@@ -13,13 +13,14 @@
       <a class="brand" href="/">Airify</a>
       <nav class="user-nav" aria-label="เมนูหลัก">
         <span class="badge" id="source">กำลังตรวจสอบ</span>
-        <a id="account-link" href="/account">บัญชี</a>
+        <a id="health-link" href="/health" hidden>การรับสัมผัสของฉัน</a>
+        <a id="account-link" href="/login">เข้าสู่ระบบ</a>
+        <a id="register-link" href="/signup" class="nav-primary">สมัครสมาชิก</a>
       </nav>
     </header>
     <p id="account-flash" class="user" role="status"></p>
     <main class="user" id="assessment">
-      <p class="kicker">AIRIFY / PM2.5</p>
-      <h1>ประเมินการรับสัมผัสฝุ่น</h1>
+      <h1 id="page-heading">แผนที่คุณภาพอากาศ PM2.5</h1>
       <div class="freshness">
         <p class="meta" id="status" role="status">กำลังโหลดข้อมูล…</p>
         <button id="reload">อัปเดตข้อมูล</button>
@@ -71,14 +72,18 @@
               <div class="meta">ความเข้มข้น PM2.5</div>
               <output id="pm">—</output><span>µg/m³</span>
             </div>
-            <div>
+            <div id="member-reading" hidden>
               <div class="meta">รับสัมผัสเฉลี่ย (ADD)</div>
               <output id="result" aria-live="polite">—</output
               ><span>µg/kg/day</span>
             </div>
           </div>
-          <p class="note" id="scenario"></p>
-          <details>
+          <div id="guest-action">
+            <p>ประเมินการรับสัมผัสฝุ่นตามกิจกรรมและข้อมูลของคุณ</p>
+            <a class="primary-action" href="/health" id="assessment-link">ประเมินการรับสัมผัสของฉัน</a>
+          </div>
+          <p class="note" id="scenario" hidden></p>
+          <details id="member-method" hidden>
             <summary>ค่านี้คำนวณอย่างไร</summary>
             <p class="meta note">
               ใช้ค่า PM2.5 ประมาณจาก 3 สถานี
@@ -87,7 +92,7 @@
             </p>
           </details>
         </section>
-        <section class="parameters">
+        <section class="parameters" id="member-parameters" hidden>
           <button id="edit" aria-controls="inputs" aria-expanded="false">
             ปรับน้ำหนักและเวลา
           </button>
@@ -97,7 +102,7 @@
               >น้ำหนักตัว (กก.)<input
                 type="number"
                 id="kg"
-                value="70"
+                placeholder="เช่น 70"
                 min="0.1"
                 step="any"
                 required
@@ -106,7 +111,7 @@
               >เวลาที่อยู่ในพื้นที่ต่อวัน (ชั่วโมง)<input
                 type="number"
                 id="hours"
-                value="1"
+                placeholder="เช่น 1"
                 min="0.01"
                 max="24"
                 step="any"
@@ -116,7 +121,7 @@
               >อัตราการหายใจ (ม³/ชั่วโมง)<input
                 type="number"
                 id="rate"
-                value="0.5"
+                placeholder="เช่น 0.5"
                 min="0.01"
                 step="any"
                 required
@@ -133,7 +138,7 @@
         <div id="account-controls"></div>
         <p id="account-status" role="status"></p>
         <p id="account-error" role="alert"></p>
-        <a class="account-link" href="/">กลับไปประเมินฝุ่น</a>
+        <a class="account-link" href="/">กลับไปดูแผนที่</a>
       </section>
     </main>
 

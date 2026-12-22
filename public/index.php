@@ -99,7 +99,7 @@ try {
         header('Location: ' . ENGINE . '/engine/', true, 302);
         exit;
     }
-    if (in_array($path, ['/','/index.html','/index.php','/login','/signup','/account',
+    if (in_array($path, ['/','/index.html','/index.php','/login','/signup','/account','/health',
         '/forgot-password','/reset-password','/auth/callback','/auth/confirm','/auth/recovery'], true)) {
         header('Referrer-Policy: strict-origin-when-cross-origin');
         header('Content-Type: text/html; charset=utf-8');
@@ -115,7 +115,7 @@ try {
     $fresh = $timestamp > 0 && $age >= 0 && $age < MAX_AGE;
     if ($path === '/healthz') {
         $ready = $fresh && extension_loaded('curl');
-        reply($ready ? 200 : 503, ['ok'=>$ready, 'snapshotReady'=>$fresh, 'host'=>'hostatom', 'version'=>'0.4.0']);
+        reply($ready ? 200 : 503, ['ok'=>$ready, 'snapshotReady'=>$fresh, 'host'=>'hostatom', 'version'=>'0.4.1']);
     }
     if ($path === '/api/v2/status') {
         reply(200, ['enabled'=>true, 'observedAt'=>$fresh ? gmdate('Y-m-d\TH:00:00.000\Z', $timestamp) : null]);

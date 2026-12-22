@@ -7,6 +7,8 @@ const form = $('inputs'),
 const svg = 'http://www.w3.org/2000/svg'
 const base = basemap($('map'), $('map-tools'))
 const mapBounds = [-620,-620,11240,9240]
+let memberAssessment = false
+let scenarioConfirmed = false
 let data = null,
   chosen = null,
   source = 'simulation',
@@ -34,7 +36,7 @@ function choose(id) {
 function draw() {
   const map = $('map')
   map.replaceChildren()
-  const geo = source === 'air4thai' && Boolean(data) && Boolean(globalThis.geodesic)
+  const geo = source === 'air4thai' && Boolean(globalThis.geodesic)
   base.set(geo,mapBounds)
   if (!data || stale || unavailable) {
     $('low').textContent = $('high').textContent = '—'
@@ -109,9 +111,12 @@ function render() {
         : ok
           ? ''
           : 'ไม่มีข้อมูลรองรับตำแหน่งนี้'
-  form.querySelector('button').disabled = !ok
+  form.querySelector('button').disabled = !ok || !memberAssessment
   draw()
-  if (!ok || !form.checkValidity()) return
+  if (!memberAssessment || !ok || !scenarioConfirmed || !form.checkValidity()) {
+    if (memberAssessment && ok) $('scenario').textContent = 'ระบุข้อมูลการรับสัมผัสและกดคำนวณ ADD'
+    return
+  }
   const value = annualScenario(
     r.pm25,
     $('rate').valueAsNumber,
@@ -127,13 +132,22 @@ function render() {
     ' ม³/ชม.'
   $('result').textContent = Number.isFinite(value) ? value.toFixed(3) : '—'
 }
+document.addEventListener('airify:assessment-access', (event) => {
+  memberAssessment = event.detail === true
+  if (!memberAssessment) scenarioConfirmed = false
+  render()
+})
 form.oninput = () => {
+  if (!memberAssessment) return
+  scenarioConfirmed = false
   $('result').textContent = '—'
   $('scenario').textContent = 'กดคำนวณเพื่ออัปเดตผล'
 }
 place.onchange = () => choose(place.value)
 form.onsubmit = (e) => {
   e.preventDefault()
+  if (!memberAssessment || !form.checkValidity()) return
+  scenarioConfirmed = true
   render()
   if (matchMedia('(max-width:760px)').matches) {
     $('edit').setAttribute('aria-expanded', 'false')
@@ -148,8 +162,10 @@ $('edit').onclick = () =>
   )
 document.addEventListener('airify:account-cleared', () => {
   form.reset()
+  memberAssessment = false
+  scenarioConfirmed = false
   $('edit').setAttribute('aria-expanded', 'false')
-  choose(null)
+  render()
 })
 $('locate').onclick = () => {
   if (!navigator.geolocation) {
@@ -234,7 +250,7 @@ async function load(initial = false) {
     const preference = new URLSearchParams(location.search).get('source')
     if (
       preference === 'air4thai' ||
-      (state?.enabled && preference !== 'simulation')
+      ((state?.enabled || ['airify.micro4bit.com', 'airify-generationx.onrender.com'].includes(location.hostname)) && preference !== 'simulation')
     )
       setSource('air4thai')
     else $('source').textContent = 'ข้อมูลจำลอง'
@@ -279,7 +295,7 @@ async function load(initial = false) {
     $('status').textContent = data
       ? 'อัปเดตไม่ได้ · รอบล่าสุด ' + time(data.observedAt)
       : source === 'air4thai'
-        ? 'ยังไม่มีรอบ Air4Thai ที่พร้อมใช้ ลองอัปเดตหรือเลือกข้อมูลจำลอง'
+        ? 'ยังไม่มีรอบ Air4Thai ที่พร้อมใช้ ลองอัปเดตอีกครั้ง'
         : 'ยังโหลดข้อมูลไม่ได้'
     render()
   } finally {

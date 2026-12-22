@@ -139,6 +139,7 @@ let user
 let pendingEmail = ''
 let busy = false
 let startupError = ''
+let accessReady = false
 
 function notify(message = '', failure = '') {
   feedback.textContent = message
@@ -154,7 +155,7 @@ function displayFavorite() {
   const area = place.value
   const source = place.dataset.source
   const group = byId('favorites')
-  group.hidden = config?.mode !== 'trial' || !user || !source
+  group.hidden = location.pathname !== '/health' || config?.mode !== 'trial' || !user || !source
   if (group.hidden) {
     savedNotice.textContent = save.textContent = openSaved.textContent = ''
     return
@@ -213,21 +214,32 @@ save.onclick = async () => {
   if (result.status === 401) void revalidate()
 }
 function render(focus = false) {
-  displayFavorite()
-  const path = location.pathname
+  let path = location.pathname
+  if (path === '/health' && accessReady && !user) {
+    history.replaceState(null, '', '/login')
+    path = '/login'
+  }
   const home = path === '/'
-  account.hidden = home
-  assessment.hidden = !home
-  if (config?.mode === 'trial')
-    byId('account-link').href = user ? '/account' : '/login'
-  byId('account-link').textContent = user
-    ? 'บัญชีของฉัน'
-    : config?.mode === 'trial'
-      ? 'เข้าสู่ระบบ'
-      : 'บัญชี'
-  if (home) {
+  const health = path === '/health' && Boolean(user) && accessReady
+  const showMap = home || health
+  account.hidden = showMap
+  assessment.hidden = !showMap
+  assessment.dataset.view = health ? 'member' : 'public'
+  byId('account-link').href = user ? '/account' : '/login'
+  byId('account-link').textContent = user ? 'บัญชีของฉัน' : 'เข้าสู่ระบบ'
+  byId('register-link').hidden = Boolean(user)
+  byId('health-link').hidden = !user || health
+  byId('guest-action').hidden = health
+  byId('assessment-link').href = user ? '/health' : '/signup'
+  byId('assessment-link').textContent = user ? 'ประเมินการรับสัมผัสของฉัน' : 'สมัครสมาชิกเพื่อประเมิน'
+  for (const id of ['member-reading', 'member-method', 'member-parameters', 'scenario'])
+    byId(id).hidden = !health
+  byId('page-heading').textContent = health ? 'ประเมินการรับสัมผัสฝุ่น' : 'แผนที่คุณภาพอากาศ PM2.5'
+  document.dispatchEvent(new CustomEvent('airify:assessment-access', { detail: health }))
+  displayFavorite()
+  if (showMap) {
     controls.replaceChildren()
-    document.title = 'การรับสัมผัสฝุ่น · Airify'
+    document.title = byId('page-heading').textContent + ' · Airify'
     if (focus) {
       const heading = assessment.querySelector('h1')
       heading.tabIndex = -1
@@ -249,7 +261,7 @@ function render(focus = false) {
       '<button type="button" data-retry>ลองเชื่อมต่ออีกครั้ง</button>'
   } else if (config?.mode === 'demo') {
     description.textContent =
-      'โหมดออฟไลน์จำลอง เปิดประเมินฝุ่นได้ทันที ระบบบัญชีจะเปิดในโหมด Supabase'
+      'โหมดออฟไลน์จำลองเปิดดูแผนที่ได้ ระบบบัญชีต้องเชื่อมต่อก่อนประเมินการรับสัมผัสส่วนบุคคล'
   } else if (
     trial &&
     (path.startsWith('/auth/') || path.includes('-password'))
@@ -292,8 +304,9 @@ function render(focus = false) {
 
 function go(path, { replace = false, message = '', failure = '' } = {}) {
   history[replace ? 'replaceState' : 'pushState'](null, '', path)
-  flash.textContent = path === '/' ? message : ''
-  notify(path === '/' ? '' : message, failure)
+  const mapRoute = path === '/' || path === '/health'
+  flash.textContent = mapRoute ? message : ''
+  notify(mapRoute ? '' : message, failure)
   render(true)
 }
 
@@ -352,11 +365,13 @@ function signedIn(result) {
   scheduleCheck(result)
   user = result.user
   pendingEmail = ''
-  go('/', { replace: true, message: result.message })
+  accessReady = true
+  go('/health', { replace: true, message: result.message })
 }
 
 async function initialize(rawUrl) {
   busy = true
+  accessReady = false
   startupError = ''
   render()
   try {
@@ -424,6 +439,7 @@ async function initialize(rawUrl) {
     startupError = 'เชื่อมต่อระบบบัญชีไม่ได้ ลองอีกครั้งเมื่อเครือข่ายพร้อม'
   } finally {
     busy = false
+    accessReady = true
     render()
   }
 }

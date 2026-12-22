@@ -46,6 +46,7 @@ const SHARED_ASSETS = new Map([
 const USER_SPA_ROUTES = new Set([
   '/',
   '/account',
+  '/health',
   '/login',
   '/signup',
   '/forgot-password',
@@ -537,7 +538,7 @@ export function endpoint(app, getSnapshot, options = {}) {
     const pathname = url.pathname
 
     res.setHeader('X-Content-Type-Options', 'nosniff')
-    res.setHeader('Referrer-Policy', pathname === '/' || pathname === '/engine/' ? 'strict-origin-when-cross-origin' : 'no-referrer')
+    res.setHeader('Referrer-Policy', pathname === '/' || pathname === '/health' || pathname === '/engine/' ? 'strict-origin-when-cross-origin' : 'no-referrer')
 
     if (trial) {
       res.setHeader('X-Robots-Tag', 'noindex, nofollow')

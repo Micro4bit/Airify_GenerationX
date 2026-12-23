@@ -38,20 +38,11 @@ test('HostAtom builds an isolated web root, source files and demo snapshots stay
       'service-worker.js',
       'snapshot.js',
       'style.css',
-      'trial.js',
+      'supabase.js', 'supabase-LICENSE.txt', 'metro.js', 'thailand.js',
     ].sort(),
   )
-  assert.equal(
-    validateAreas(JSON.parse(readFileSync(join(out, 'demo-v2.json'), 'utf8')))
-      .results.length,
-    108,
-  )
-  assert.equal(
-    validateSnapshot(
-      JSON.parse(readFileSync(join(out, 'demo-v1.json'), 'utf8')),
-    ).source,
-    'simulation',
-  )
+  assert.ok(!readdirSync(out).some(name=>name.startsWith('demo-')))
+  assert.doesNotMatch(readFileSync(join(out,'web.html'),'utf8'),/ทดลอง|openstreetmap/i)
   assert.throws(() => packageSite(out))
   assert.ok(!readdirSync(out).includes('state'))
 })

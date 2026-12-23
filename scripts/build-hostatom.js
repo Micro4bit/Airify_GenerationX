@@ -1,16 +1,10 @@
 import {
-  readFileSync,
-  writeFileSync,
   mkdirSync,
   copyFileSync,
   existsSync,
 } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { areaView, calculateAreas } from '../engine/areas.js'
-import { build, publicView } from '../engine/core.js'
-import { validateAreas } from '../apps/shared/areas.js'
-import { validateSnapshot } from '../apps/shared/snapshot.js'
 
 export function packageSite(folder) {
   const out = resolve(folder)
@@ -27,13 +21,17 @@ export function packageSite(folder) {
   ])
     copy('deploy/hostatom/' + file, file)
   copy('apps/user/index.html', 'web.html')
+  copy('node_modules/@supabase/supabase-js/dist/umd/supabase.js','public/supabase.js')
+  copy('node_modules/@supabase/supabase-js/LICENSE','public/supabase-LICENSE.txt')
   copy('node_modules/geographiclib-geodesic/geographiclib-geodesic.min.js','public/geographiclib.js')
   copy('node_modules/geographiclib-geodesic/LICENSE.txt','public/geographiclib-LICENSE.txt')
-  for (const file of ['app.js', 'account.js', 'trial.js', 'account.css'])
+  for (const file of ['app.js', 'account.js', 'account.css'])
     copy('apps/user/' + file, 'public/' + file)
   for (const file of [
     'areas.js',
     'basemap.js',
+    'metro.js',
+    'thailand.js',
     'dose.js',
     'snapshot.js',
     'auth-client.js',
@@ -42,21 +40,13 @@ export function packageSite(folder) {
     'style.css',
   ])
     copy('apps/shared/' + file, 'public/' + file)
-  const demo = JSON.parse(readFileSync('fixtures/hour.json', 'utf8'))
-  writeFileSync(
-    join(out, 'demo-v1.json'),
-    JSON.stringify(validateSnapshot(publicView(build(demo)))),
-  )
-  writeFileSync(
-    join(out, 'demo-v2.json'),
-    JSON.stringify(validateAreas(areaView(calculateAreas(demo)))),
-  )
+
 }
 if (
   process.argv[1] &&
   pathToFileURL(process.argv[1]).href === import.meta.url
 ) {
-  const out = process.argv[2] || 'dist/airify-gx-031'
+  const out = process.argv[2] || 'dist/airify-gx-08'
   packageSite(out)
   console.log('HostAtom package created in', out)
 }

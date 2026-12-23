@@ -32,7 +32,7 @@ export function validateAreas(input) {
   if (!live && Object.hasOwn(input, 'stations')) throw Error('Unexpected stations')
   if (regional) {
     if (input.results.length !== REGION_COUNT || !Array.isArray(input.stations) ||
-        input.stations.length < 4 || input.stations.length > 120) throw Error('Incomplete regional snapshot')
+        input.stations.length > 120) throw Error('Incomplete regional snapshot')
     const ids = new Set()
     for (const s of input.stations) {
       if (Object.keys(s).sort().join(',') !== 'id,lat,lon,name,pm25' ||

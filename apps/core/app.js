@@ -1,3 +1,4 @@
+import { provinceAt } from '/metro.js'
 import { basemap, mapXY, hexPoints, REGION_BOUNDS, regionalLayer, stationLayer, selectionMarker } from '/basemap.js'
 const $ = (id) => document.getElementById(id)
 const viewer = location.pathname === '/engine/'
@@ -75,7 +76,9 @@ function draw() {
       r.nodes.forEach((node,i)=>roles.set(node.id,'ABC'[i]))
       roles.set(r.anchor.id,'D')
     }
-    plot.append(stationLayer(stations,desc=>{$('station-reading').textContent=desc},roles))
+    const visible = new Map(stations.map(s=>[s.id,s]))
+    if(r?.status==='ok') for(const node of [...r.nodes,r.anchor]) visible.set(node.id,node)
+    plot.append(stationLayer([...visible.values()],desc=>{$('station-reading').textContent=desc},roles))
     base.set(Boolean(globalThis.geodesic),REGION_BOUNDS)
   }
   if (r?.status !== 'ok') {
@@ -159,7 +162,7 @@ function clear() {
   $('other-stations').hidden=true
   $('station-reading').hidden=true
   $('station-reading').textContent=''
-  $('map-region').textContent='10 × 8 กม.'
+  $('map-region').textContent=viewer?'กรุงเทพฯ และปริมณฑล':'10 × 8 กม.'
   $('overview').replaceChildren()
   base.set(false,[-320,-480,10640,8960])
   if (viewer) $('to-user').href = '/'
@@ -219,10 +222,9 @@ function showSession(until) {
   expiresAt = until
   clearTimeout(expiry)
   const active = until > Date.now()
-  $('sample').hidden = active
   $('unlock').hidden = active
   $('exit').hidden = !active
-  $('switch').hidden = !active
+  $('switch').hidden = viewer || !active
   $('refresh').hidden = !active
   if (active)
     expiry = setTimeout(
@@ -239,8 +241,7 @@ function expire(reason) {
   live = false
   $('label').textContent = 'Air4Thai · รอเข้าสู่ระบบ'
   $('notice').textContent = reason
-  $('status').textContent = 'เปิดข้อมูลจริงด้วยสิทธิ์เจ้าของ หรือเลือกชุดทดสอบจำลอง'
-  $('sample').hidden = false
+  $('status').textContent = 'เปิดข้อมูลจริงด้วยสิทธิ์เจ้าของ'
 }
 async function post(action, data) {
   return fetch('/engine/' + action, {
@@ -258,9 +259,7 @@ async function load() {
   try {
     const res = await fetch(
       viewer
-        ? live
-          ? '/engine/live'
-          : '/engine/sample'
+        ? '/engine/live'
         : live
           ? '/api/v2/areas?source=air4thai'
           : '/api/v1/snapshot',
@@ -275,7 +274,7 @@ async function load() {
     const data = await res.json()
     if (closed || request !== loadId) return
     const id = place.value
-    results = data.results
+    results = live ? data.results.filter(r=>provinceAt(r.point)) : data.results
     coverage=null
     stations=[]
     const valid = results.filter(r=>r.status==='ok')
@@ -292,7 +291,7 @@ async function load() {
       name.textContent=label;number.textContent=value;card.append(name,number);$('overview').append(card)
     }
     if (live && Array.isArray(data.stations) && globalThis.geodesic) {
-      stations=data.stations
+      stations=data.stations.filter(s=>s.lat==null || provinceAt(s))
       coverage=regionalLayer(results.map(r=>({...r.point,status:r.status,pm25:r.pm25})))
       $('station-reading').textContent=stations.length+' สถานี Air4Thai · กดสามเหลี่ยมเพื่อดูค่าที่วัดได้'
     } else if (live && Array.isArray(data.stations)) {
@@ -351,8 +350,6 @@ window.addEventListener('pageshow', (e) => {
 })
 if (viewer) {
   $('to-user').hidden = false
-  $('sample').hidden = false
-  $('sample').onclick = () => {live=false;clear();$('label').textContent='ข้อมูลจำลอง';load()}
   $('unlock').onclick = () => {
     $('gate-error').textContent = ''
     $('gate').showModal()
@@ -404,11 +401,14 @@ if (viewer) {
       if (access.enabled) {
         showSession(access.expiresAt)
         if (access.expiresAt > Date.now()) return $('switch').click()
+      } else {
+        $('status').textContent='ยังไม่ได้เปิดสิทธิ์ดูข้อมูล CoreEngine'
+        return
       }
     } catch {
       $('notice').textContent = 'ตรวจเซสชันไม่ได้ กรุณาโหลดหน้าใหม่หากต้องการดูข้อมูลจริง'
     }
-    $('status').textContent = 'เปิดข้อมูล Air4Thai ด้วยสิทธิ์เจ้าของ หรือเลือกชุดทดสอบจำลอง'
+    $('status').textContent = 'เปิดข้อมูล Air4Thai ด้วยสิทธิ์เจ้าของ'
   })()
 } else {
   fetch('/api/v1/core/mode')

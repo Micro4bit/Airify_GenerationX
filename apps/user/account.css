@@ -280,5 +280,42 @@ header.user { gap: 12px; }
   #health-link { font-size:12px; }
 }
 
-/* Simulation is a developer test path, not a public navigation action. */
-#assessment #sources { display:none; }
+#map-empty {padding:32px 16px;background:var(--wash);text-align:center}
+#map[hidden], #scale[hidden] {display:none}
+
+#national {
+  display:grid; grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);
+  align-items:center; gap:clamp(20px,5vw,88px); max-width:1080px; margin:18px auto;
+}
+.country-map {position:relative; background:var(--wash); border-radius:12px; padding:20px 12px}
+#thailand {width:100%; max-height: min(78vh,850px); min-height:460px; overflow:visible}
+#thailand text {font-size:15px; font-weight:500; pointer-events:none;fill:var(--secondary)}
+#thailand polygon {fill:#e1e8f0}
+#thailand [aria-disabled=false] {cursor:pointer}
+#thailand [aria-disabled=false] polygon {fill:var(--primary)}
+#thailand [aria-disabled=false] text {fill:white}
+#thailand [aria-disabled=false]:is(:hover,:focus-visible) polygon {fill:var(--ink)}
+.country-key {position:absolute; right:6%; bottom:10%; display:grid; gap:7px; font-size:13px}
+.country-key span:before {content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px;background:var(--primary)}
+.country-key span+span:before {background:#d3dce7}
+#province-list {margin:20px 0 12px}
+#province-list button {display:flex; align-items:center; gap:14px; width:100%; min-height:64px; padding:8px 6px;
+  border-radius:0; border-top:1px solid var(--line); background:white; color:var(--ink); text-align:left}
+#province-list button:hover {background:var(--wash)}
+#province-list strong {margin-left:auto; font-size:20px; font-weight:500; font-variant-numeric:tabular-nums}
+#province-list button:after {content:'›';color:var(--primary);font-size:23px}
+#regional > label {display:inline-block;margin-left:16px}
+#province {width:auto;margin:4px 8px}
+#regional .geographic {background:#f7f9fc}
+#back-country {width:auto}
+@media(max-width:760px){
+  #national {grid-template-columns:1fr}
+  #thailand {min-height:0; max-height:none}
+  .country-key {position:static;display:flex;justify-content:center;gap:12px;font-size:12px}
+  #regional > label {margin-left:0}
+}
+#account-controls button {width:100%}
+#account-controls details {margin-block:16px 6px}
+#account-controls summary {cursor:pointer;color:var(--pressed);padding-block:6px}
+#account-controls .or {display:flex;align-items:center;gap:12px;color:var(--secondary);font-size:14px;margin:18px 0}
+#account-controls .or:before,#account-controls .or:after {content:'';flex:1;height:1px;background:var(--line)}

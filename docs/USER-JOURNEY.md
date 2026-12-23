@@ -1,24 +1,14 @@
-# AFGX 0.6 — Product journey / separation
-## หลักฐานจากต้นทาง
-- Airify และ AirifyV2: `airify_all_code/apps/web/src/App.tsx` แบ่ง Health, Developer Portal และ auth routes ของแต่ละฝั่ง
-- `pages/HealthAuthPage.tsx` สมัครและเข้าสู่ระบบแยกจาก Developer; `domains/health/pages/HealthPage.tsx` กำหนด login gate และมีมุมมอง Today, Places (map-first 70/30), History, Account. ทั้งสองต้นทางใช้ mock session ไม่ใช่บัญชี production.
-- GenerationX ปรับตามเจ้าของ: public map อยู่หน้าแรก ไม่บังคับบัญชีเพื่อดู PM2.5; เข้าบัญชีเพื่อใช้การประเมินส่วนบุคคล ไม่ย้าย UI developer มาปะปน
-## Routing
-| Route | Access | Function |
-|---|---|---|
-| / | Everyone | OSM, PM2.5 estimated per cell, timestamp, map interaction |
-| /signup | Guest | Register existing trial or configured Supabase flow |
-| /login | Guest | Existing registered account |
-| /health | Authenticated user | Selected location, locally entered exposure inputs; explicit ADD calculation |
-| /account | Authenticated user | Account/logout |
-| /engine/ | Owner access only for internal live data | Core dashboard, explicit simulation option, separate credentials |
-## Change
-- apps/user/index.html + account.css: map dominates desktop, first on mobile; separate member surface, login and signup actions. No ADD in guest visible UI. Simulation selector is not public navigation; explicit simulation deep links remain for testing. Hosted URLs keep the real map even if an hourly snapshot is unavailable.
-- apps/user/account.js: session-driven route and assessment state; login and signup success opens /health; expired/logged-out users return to login/public map. No mock account bypass; account validation remains in existing server.
-- apps/user/app.js: no ADD calculated without session-driven member state and explicit valid inputs; removed assumed default input values; reset on account clear.
-- server.js and deploy/hostatom/public: support /health routing and same basemap referrer policy.
-- Core algorithm, station geometry, hourly cache, ADD formula, API contract and native app untouched. ADD formula remains public client-side code (not a server-side authorization barrier); no personal fields sent to server.
-- Trial accounts remain temporary until real database/auth configured. No retrospective exposure history invented.
-## Verification
-- `PHP_BIN=/path/to/php npm test`: 35 tests passed, including Core owner gate and trial session tests.
-- `CHROMIUM_PATH=/path/to/chromium python tests/journey.browser.py` (requires Playwright Python, run from repo root): local mocked Air4Thai snapshot and mocked tile responses. Browser journey passed across 320/390/768/1440px, signup, selected area retention, explicit ADD calculation, logout, direct-route auth redirect, re-login, Core owner gate. No real data, secrets or new accounts are submitted externally by the test.
+# Airify Web 0.8 · เส้นทางผู้ใช้
+
+1. เปิด `/` ดูแผนผัง 77 จังหวัด เลือกได้จากหกเหลี่ยมสีม่วงหรือรายชื่อ 6 จังหวัด สีเทาบนแผนผังประเทศคือจังหวัดที่ยังไม่เปิดให้บริการ
+2. เลือกจังหวัดเพื่อดูกริดระยะ 1 กม. กด ▲ เพื่ออ่านชื่อ รหัส และ PM2.5 ที่สถานีวัด กดช่องเพื่ออ่านค่าประมาณของพื้นที่ สีเทาในกริดจังหวัดหมายถึงไม่มีข้อมูลเพียงพอ ตรวจเวลารอบข้อมูลก่อนอ่านค่าเสมอ
+3. เลือกตำแหน่งเองหรืออนุญาต GPS ในหน้าจังหวัด ตำแหน่งนอกเขตจะไม่ถูกย้ายไปช่องที่เปิดอยู่โดยอัตโนมัติ ปุ่มประเทศไทยพากลับไปเลือกจังหวัด
+4. เปิด `/signup` เพื่อสมัคร หรือ `/login` เพื่อเข้าสู่ระบบ เลือก Google หรือเบอร์มือถือไทยและรหัส SMS อีเมลกับรหัสผ่านอยู่ในตัวเลือกเพิ่มเติม หากยังไม่ได้ตั้งค่า Supabase ปุ่มยืนยันตัวตนจะถูกปิดไว้
+5. เมื่อยืนยันสมาชิกสำเร็จจะเปิด `/health` เลือกพื้นที่ที่มีค่า PM2.5 กรอกน้ำหนัก เวลา และอัตราการหายใจ แล้วกดคำนวณ ADD ข้อมูลที่กรอกอยู่ในหน้าเว็บ ผู้ใช้เลือกบันทึกรหัสช่องโปรดหนึ่งช่องในข้อมูลบัญชี Supabase ได้
+6. ออกจากระบบที่ `/account` เพื่อปิดหน้าสมาชิกและล้างค่าที่กรอก เมื่อไม่มีเซสชัน การเปิด `/health` โดยตรงจะกลับไปหน้าเข้าสู่ระบบ
+
+## เจ้าของระบบ
+
+เข้า `/engine/` เพื่อเปิดผล CoreEngine ด้วยกุญแจแยกต่างหาก เลือกช่องเพื่อตรวจ ABC และ D ลิงก์เปิดหน้า User ใช้รหัสช่องเดิม ผู้ใช้ทั่วไปได้รับเฉพาะค่าประมาณและข้อมูลสถานีสาธารณะ
+
+[วิธีตั้งค่าและตรวจรับระบบ](WEB-08-SETUP-TH.md)

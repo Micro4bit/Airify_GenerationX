@@ -5,7 +5,6 @@ namespace AFGX;
 
 const SITE = 'https://airify.micro4bit.com';
 const ENGINE = 'https://airify-generationx.onrender.com';
-const COOKIE = '__Host-afgx_site';
 const LIVE = '/api/v2/areas?source=air4thai';
 const CACHE = __DIR__ . '/state/air4thai.json';
 const MAX_AGE = 7200;
@@ -33,7 +32,7 @@ function verifyHour(string $body, int $now): int {
         : ['observedAt','source','results','method','unit']);
     if ($regional) {
         valid(is_array($document['stations']) && array_is_list($document['stations'])
-            && count($document['stations']) >= 4 && count($document['stations']) <= 120);
+            && count($document['stations']) <= 120);
         $stationIds = [];
         foreach ($document['stations'] as $station) {
             fields($station, ['id','name','lat','lon','pm25']);
@@ -94,45 +93,27 @@ function verifyHour(string $body, int $now): int {
 }
 
 // The host, methods, paths, header set and maximum response size are fixed.
-function upstream(string $path, ?array $payload = null, string $token = ''): array {
-    valid(in_array($path, [LIVE, '/api/trial/session', '/api/trial/login', '/api/trial/signup',
-        '/api/trial/logout', '/api/trial/favorite'], true));
-    $request = curl_init(ENGINE . $path);
-    $headers = ['Accept: application/json'];
-    if ($payload !== null) {
-        $headers[] = 'Content-Type: application/json';
-        $headers[] = 'Origin: ' . ENGINE;
-        curl_setopt($request, CURLOPT_POSTFIELDS, json_encode((object)$payload, JSON_THROW_ON_ERROR));
-    }
-    if ($token !== '') {
-        valid(preg_match('/^[a-f0-9]{64}$/D', $token) === 1);
-        $headers[] = 'Cookie: __Host-afgx_trial=' . $token;
-    }
+function upstream(string $path): array {
+    valid($path === LIVE);
+    $request = curl_init(ENGINE . LIVE);
     $body = '';
-    $newToken = null;
     curl_setopt_array($request, [
-        CURLOPT_HTTPHEADER => $headers,
+        CURLOPT_HTTPHEADER => ['Accept: application/json'],
         CURLOPT_FOLLOWLOCATION => false,
         CURLOPT_SSL_VERIFYHOST => 2,
         CURLOPT_SSL_VERIFYPEER => true,
         CURLOPT_CONNECTTIMEOUT => 12,
-        CURLOPT_TIMEOUT => $path === LIVE ? 75 : ($payload === null ? 18 : 40),
-        CURLOPT_WRITEFUNCTION => static function ($ch, string $chunk) use (&$body, $path): int {
-            if (strlen($body) + strlen($chunk) > ($path === LIVE ? 8388608 : 131072)) return 0;
+        CURLOPT_TIMEOUT => 75,
+        CURLOPT_WRITEFUNCTION => static function ($ch, string $chunk) use (&$body): int {
+            if (strlen($body) + strlen($chunk) > 8388608) return 0;
             $body .= $chunk;
             return strlen($chunk);
         },
-        CURLOPT_HEADERFUNCTION => static function ($ch, string $header) use (&$newToken): int {
-            if (preg_match('/^Set-Cookie:\s*__Host-afgx_trial=([0-9a-f]{64});/i', $header, $m)) {
-                $newToken = $m[1];
-            }
-            return strlen($header);
-        }
     ]);
     valid(curl_exec($request) !== false);
     $status = curl_getinfo($request, CURLINFO_RESPONSE_CODE);
     valid(str_starts_with(strtolower((string)curl_getinfo($request, CURLINFO_CONTENT_TYPE)), 'application/json'));
-    return [$status, $body, $newToken];
+    return [$status, $body];
 }
 
 function savedHour(string $file): array {

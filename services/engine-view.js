@@ -1,10 +1,10 @@
-// Read-only CoreEngine viewer. This never grants access to the local operator server.
+// Read-only pilot viewer. This never grants access to the local operator server.
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { acceptsGzip } from './area-cache.js'
 import { build } from '../engine/core.js'
 
-export function engineView({ key, hostname, secure, areas, allowSample = false, now = Date.now }) {
+export function engineView({ key, hostname, secure, areas, now = Date.now }) {
   const enabled = typeof key === 'string' && /^[0-9a-f]{64}$/.test(key)
   const sessions = new Map()
   const cookieName = secure ? '__Host-afgx_view' : 'afgx_view'
@@ -17,9 +17,9 @@ export function engineView({ key, hostname, secure, areas, allowSample = false, 
     ttl +
     (secure ? '; Secure' : '')
   // The public sample comes only from the repository fixture, never a private snapshot.
-  const sample = allowSample ? JSON.stringify(
+  const sample = JSON.stringify(
     build(JSON.parse(readFileSync('fixtures/hour.json', 'utf8'))),
-  ) : null
+  )
   const files = new Map([
     ['/engine/', ['text/html', 'apps/core/index.html']],
     ['/engine/app.js', ['text/javascript', 'apps/core/app.js']],
@@ -102,7 +102,7 @@ export function engineView({ key, hostname, secure, areas, allowSample = false, 
     }
     if (path === '/engine/access')
       return json(200, { enabled, expiresAt: until })
-    if (sample && path === '/engine/sample') return res.end(sample)
+    if (path === '/engine/sample') return res.end(sample)
     if (path === '/engine/live') {
       if (!until) return fail(401)
       const observed = Date.parse(areas?.state()?.observedAt)

@@ -2,6 +2,7 @@
 const NS = 'http://www.w3.org/2000/svg'
 const R = 6378137
 const C = Math.cos(13.7563 * Math.PI / 180)
+const W = 2 * Math.PI * R * C
 const rad = Math.PI / 180
 const merc = (lat, lon) => [
   R * C * lon * rad,
@@ -25,14 +26,45 @@ export function hexPoints(point, geographic, radius = 577.350269) {
     return mapXY({x:point.x+radius*Math.cos(a), y:point.y+radius*Math.sin(a)},geographic)
   })
 }
+export function tileRange(box, width) {
+  const [x,y,w,h] = box, px = Math.max(240, width)
+  // Request only visible tiles. No prefetch or forced cache bypass.
+  const z = Math.max(7, Math.min(17, Math.round(Math.log2(W*px/(256*w)))))
+  const s = W / 2**z
+  const left = 5000 - origin[0] - W/2, top = 4000 - origin[1] - W/2
+  const tiles = []
+  for(let i=Math.max(0,Math.floor((x-left)/s));i<=Math.min(2**z-1,Math.floor((x+w-left)/s));i++)
+    for(let j=Math.max(0,Math.floor((y-top)/s));j<=Math.min(2**z-1,Math.floor((y+h-top)/s));j++)
+      tiles.push({z,i,j,x:left+i*s,y:top+j*s,size:s})
+  return tiles
+}
 export function basemap(svg, controls) {
   let active = false, bounds = [], box = [], drag, moved = false
+  const layer = document.createElementNS(NS,'g')
+  layer.setAttribute('pointer-events','none')
+  layer.setAttribute('aria-hidden','true')
   function paint() {
     if (!active) return
     const scale = Math.max(box[2] / Math.max(svg.clientWidth,1), box[3] / Math.max(svg.clientHeight,1))
     for (const marker of svg.querySelectorAll('[data-marker-x]'))
       marker.setAttribute('transform', `translate(${marker.dataset.markerX} ${marker.dataset.markerY}) scale(${scale})`)
     svg.setAttribute('viewBox',box.join(' '))
+    if (svg.firstChild !== layer) svg.prepend(layer)
+    const existing = new Map([...layer.children].map(el=>[el.dataset.tile,el]))
+    const tiles = tileRange(box,svg.clientWidth)
+    for (const t of tiles) {
+      const id = [t.z,t.i,t.j].join('/')
+      let image = existing.get(id)
+      if (image) { existing.delete(id); continue }
+      image = document.createElementNS(NS,'image')
+      image.dataset.tile = id
+      for(const [k,v] of Object.entries({x:t.x,y:t.y,width:t.size,height:t.size}))
+        image.setAttribute(k,v)
+      image.addEventListener('error',()=> {controls.querySelector('[data-map-status]').textContent = 'แผนที่พื้นหลังบางส่วนโหลดไม่ได้ · ชั้นข้อมูลยังใช้งานได้'})
+      image.setAttribute('href','https://tile.openstreetmap.org/'+id+'.png')
+      layer.append(image)
+    }
+    for(const image of existing.values()) image.remove()
   }
   function zoom(f) {
     if (!active) return
@@ -54,7 +86,7 @@ export function basemap(svg, controls) {
     svg.setPointerCapture(e.pointerId)
     const scale=Math.max(drag.box[2]/svg.clientWidth,drag.box[3]/svg.clientHeight)
     box=[drag.box[0]-(e.clientX-drag.x)*scale,drag.box[1]-(e.clientY-drag.y)*scale,...drag.box.slice(2)]
-    // Keep the view near the current set of cells.
+    // Constrain panning to the pilot vicinity to avoid accidental wide tile fetching.
     box[0]=Math.max(bounds[0]-bounds[2], Math.min(bounds[0]+bounds[2],box[0]))
     box[1]=Math.max(bounds[1]-bounds[3], Math.min(bounds[1]+bounds[3],box[1]))
     svg.setAttribute('viewBox',box.join(' '))
@@ -70,7 +102,7 @@ export function basemap(svg, controls) {
       active=enabled; controls.hidden=!active
       svg.classList.toggle('geographic',active)
       if(changed){bounds=[...nextBounds];box=[...bounds]}
-      if(!active){svg.setAttribute('viewBox',nextBounds.join(' '));return}
+      if(!active){layer.remove();layer.replaceChildren();svg.setAttribute('viewBox',nextBounds.join(' '));return}
       if(changed)controls.querySelector('[data-map-status]').textContent=''
       paint()
     }

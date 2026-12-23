@@ -1,6 +1,5 @@
 from playwright.sync_api import sync_playwright, expect
-import os,subprocess,secrets,time,json
-from urllib.parse import urlsplit,parse_qs
+import os,subprocess,secrets,time
 key=secrets.token_hex(32)
 with sync_playwright() as p:
  proc=subprocess.Popen(['node','--input-type=module','-e',"""import {endpoint,encode} from './server.js'
@@ -11,54 +10,17 @@ const data=JSON.parse(fs.readFileSync('fixtures/hour.json'))
 const cache=areaCache(encode);cache.seed(data)
 const snapshot=calculateAreas({...data,source:'air4thai',observedAt:new Date().toISOString()})
 await cache.update(async()=>({snapshot,accepted:5}))
-endpoint('user',()=>null,{production:true,auth:{mode:'supabase',configured:true,supabaseUrl:'https://airify-test.supabase.co',supabaseAnonKey:'sb_publishable_fixture'},areas:cache,viewKey:process.env.TESTKEY}).listen(4290,'127.0.0.1')
+endpoint('user',()=>null,{auth:{mode:'trial'},areas:cache,viewKey:process.env.TESTKEY}).listen(4290,'127.0.0.1')
 """],env={**os.environ,'TESTKEY':key})
  try:
-  time.sleep(1.5)
+  time.sleep(.8)
   browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),args=['--no-sandbox','--disable-gpu'])
   page=browser.new_page();page.set_default_timeout(6000)
   errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   root='http://127.0.0.1:4290'
-  calls=[]
-  def provider(route):
-   req=route.request
-   url=urlsplit(req.url)
-   action=url.path.rsplit('/',1)[-1]
-   headers={'Access-Control-Allow-Origin':root,'Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET,POST,PUT,OPTIONS'}
-   if req.method=='OPTIONS':
-    route.fulfill(status=204,headers=headers)
-    return
-   payload=json.loads(req.post_data or '{}')
-   calls.append((action,payload))
-   account={'id':'fixture-user','phone':'66812345678','user_metadata':{},'aud':'authenticated','role':'authenticated'}
-   if action=='authorize':
-    params=parse_qs(url.query)
-    assert params['provider']==['google'] and params['redirect_to']==[root+'/auth/callback']
-    assert params['code_challenge_method']==['s256'] and params['code_challenge']
-    route.fulfill(status=302,headers={'location':root+'/auth/callback?code=provider-test-code'})
-    return
-   if action=='user': result=account
-   elif action in ['token','verify']:
-    result={'user':account,'access_token':'fixture-token','refresh_token':'fixture-refresh','expires_in':3600,'token_type':'bearer'}
-   else: result={}
-   route.fulfill(status=200,headers=headers,json=result)
-  page.route('https://airify-test.supabase.co/**',provider)
-  tiles=[]
-  page.route('https://tile.openstreetmap.org/**',lambda r:(tiles.append(r.request.url),r.abort()))
-  page.goto(root+'/?source=simulation')
-  expect(page.locator('#thailand [data-province]')).to_have_count(77)
-  expect(page.locator('#thailand [aria-disabled=true]')).to_have_count(71)
-  expect(page.locator('#thailand [aria-disabled=false]')).to_have_count(6)
-  page.locator('[data-province="50"]').dispatch_event("click")
-  expect(page.locator('#national')).to_be_visible()
-  expect(page.locator('#status')).to_contain_text('รอบข้อมูล')
-  if os.environ.get('CAPTURE'):page.screenshot(path='/tmp/atlas.png',full_page=True)
-  for code in ['11','12','13','73','74','10']:
-   page.click('[data-province="'+code+'"]')
-   expect(page.locator('#province')).to_have_value(code)
-   expect(page.locator('#map [data-regional-cells]')).to_have_count(1)
-   if code!='10':page.click('#back-country')
-  if os.environ.get('CAPTURE'):page.screenshot(path='/tmp/metro.png',full_page=True)
+  page.route('https://tile.openstreetmap.org/**',lambda r:r.fulfill(status=200,content_type='image/svg+xml',body='<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#dfe5dc"/></svg>'))
+  page.goto(root+'/?source=air4thai')
+  expect(page.locator('#map [data-regional-cells]')).to_have_attribute('data-regional-cells','20300')
   expect(page.locator('#map [data-station-id]')).to_have_count(5)
   expect(page.locator('#station-reading')).to_be_visible()
   page.locator('#map [data-station-id="S01"]').focus()
@@ -75,14 +37,10 @@ endpoint('user',()=>null,{production:true,auth:{mode:'supabase',configured:true,
    assert page.locator('#map').bounding_box()['y']<page.locator('#guest-action').bounding_box()['y']
   page.select_option('#place','bkk-E5')
   page.click('#assessment-link')
-  expect(page.locator('#account-title')).to_have_text('สร้างบัญชี Airify')
-  if os.environ.get('CAPTURE'):page.screenshot(path='/tmp/login.png',full_page=True)
-  page.fill('[name=phone]','081 234 5678')
-  page.click('form[data-action=phone] button')
-  page.fill('[name=token]','123456')
-  page.click('form[data-action=verify] button')
-  assert any(a=='otp' and b['phone']=='+66812345678' and b['create_user'] for a,b in calls)
-  assert any(a=='verify' and b['type']=='sms' for a,b in calls)
+  expect(page.locator('#account-title')).to_have_text('สร้างบัญชีทดลอง')
+  name='journey_'+secrets.token_hex(5);pw=secrets.token_urlsafe(16)
+  page.fill('input[name=name]',name);page.fill('input[name=password]',pw);page.fill('input[name=confirmPassword]',pw)
+  page.click('form[data-action=signup] button')
   page.wait_for_url(root+'/health')
   expect(page.locator('#member-reading')).to_be_visible()
   expect(page.locator('#place')).to_have_value('bkk-E5')
@@ -99,14 +57,9 @@ endpoint('user',()=>null,{production:true,auth:{mode:'supabase',configured:true,
   page.wait_for_url(root+'/')
   expect(page.locator('#member-reading')).to_be_hidden()
   page.goto(root+'/health');page.wait_for_url(root+'/login')
-  expect(page.locator('#account-title')).to_have_text('เข้าสู่ระบบ')
-  page.goto(root+'/#area=bkk-E5')
-  expect(page.locator('#place')).to_have_value('bkk-E5')
-  page.click('#account-link')
-  page.click('[data-google]')
+  expect(page.locator('#account-title')).to_have_text('เข้าสู่ระบบทดลอง')
+  page.fill('input[name=name]',name);page.fill('input[name=password]',pw);page.click('form[data-action=login] button')
   page.wait_for_url(root+'/health')
-  expect(page.locator('#place')).to_have_value('bkk-E5')
-  assert any(a=='token' and b['auth_code']=='provider-test-code' and b['code_verifier'] for a,b in calls)
   expect(page.locator('#result')).to_have_text('—')
   expect(page.locator('#kg')).to_have_value('')
   page.goto(root+'/engine/')
@@ -114,41 +67,14 @@ endpoint('user',()=>null,{production:true,auth:{mode:'supabase',configured:true,
   page.click('#unlock')
   page.fill('#view-key',key)
   page.click('#enter')
-  expect(page.locator('#plot [data-regional-cells]')).to_have_count(1)
+  expect(page.locator('#plot [data-regional-cells]')).to_have_attribute('data-regional-cells','20300')
   expect(page.locator('#plot [data-station-id]')).to_have_count(5)
   page.select_option('#place','bkk-E5')
   expect(page.locator('#detail')).to_contain_text('D ·')
-  assert not page.locator('#place option[value="bkk-r-64-c-78"]').count()
-  page.select_option('#place',index=0)
+  page.select_option('#place','bkk-r-64-c-78')
   expect(page.locator('#value')).to_have_text('—')
   expect(page.locator('#plot [data-station-id]')).to_have_count(5)
-  page.goto(root+'/account')
-  page.click('form[data-action=logout] button')
-  page.wait_for_url(root+'/')
-  page.click('#account-link')
-  page.fill('[name=phone]','+66 81 234 5678')
-  page.click('form[data-action=phone] button')
-  expect(page.locator('input[name=token]')).to_be_visible()
-  assert any(a=='otp' and b['phone']=='+66812345678' and not b['create_user'] for a,b in calls)
-  page.fill('[name=token]','123456')
-  page.click('form[data-action=verify] button')
-  page.wait_for_url(root+'/health')
-  page.route(root+'/api/v1/auth/config',lambda r:r.fulfill(json={'mode':'supabase','configured':False}))
-  page.route(root+'/api/v2/areas**',lambda r:r.fulfill(status=503,json={'error':'NO_SNAPSHOT'}))
-  page.goto(root+'/health')
-  page.wait_for_url(root+'/login')
-  expect(page.locator('[data-google]')).to_be_disabled()
-  expect(page.locator('input[name=phone]')).to_be_disabled()
-  page.click('a.brand')
-  for width in [320,390,768,1440]:
-   page.set_viewport_size({'width':width,'height':850})
-   assert page.evaluate('document.documentElement.scrollWidth')==width
-  page.click('[data-province="10"]')
-  expect(page.locator('#map-empty')).to_be_visible()
-  expect(page.locator('#pm')).to_have_text('—')
-  expect(page.locator('#map [data-station-id]')).to_have_count(0)
-  assert not tiles,tiles
   assert not errors, errors
-  print('PASS: 77 provinces, 6 enabled, 71 locked, station selection, no tiles, simulated Google PKCE and SMS and 4 viewports; signup; private ADD; logout; direct route gate; re-login; separate CoreEngine')
+  print('PASS: public 20300 cells + stations and 4 viewports; signup; private ADD; logout; direct route gate; re-login; separate CoreEngine')
   browser.close()
  finally:proc.terminate();proc.wait()

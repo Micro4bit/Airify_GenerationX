@@ -30,7 +30,9 @@ npm start
 
 ## แอป iOS และ Android
 
-ทดสอบด้วย Node.js 24 โครง Expo ใช้ข้อมูลสาธารณะจำลองที่บรรจุในแอป แยก dependency ออกจากเว็บ
+**[คำสั่งรับช่วงงาน Native สำหรับ AI Local · AFGX-005](docs/AFGX-005-Mobile-Horizon.md)**
+
+แอป Expo ใน `apps/mobile` รุ่น 0.2.0 ใช้ข้อมูลจำลองและแยก dependency จากเว็บ Horizon 0.9 ใช้ Node.js 24 สำหรับชุดคำสั่งด้านล่าง โฟลเดอร์ `prototypes/airify-horizon` เก็บต้นแบบ UI เดิมไว้ดูประกอบเท่านั้น ห้ามนำข้อมูล โลโก้ หรือระบบบัญชีตัวอย่างไปใช้ในรุ่นเผยแพร่
 
 ```sh
 npm ci --prefix apps/mobile
@@ -40,7 +42,7 @@ npm run mobile
 
 mobile:check ตรวจ TypeScript และ export JavaScript bundle ทั้ง iOS และ Android การติดตั้งบนอุปกรณ์และการลงนามเป็นงานแยก ใช้ npm run demo:export เพื่อสร้าง demo.json ใหม่เมื่อเปลี่ยน fixtures/hour.json
 
-สำหรับโหมดบัญชี ให้ใช้ `apps/mobile/.env.example` ตั้งค่า `apps/mobile/.env` ด้วย URL และคีย์สาธารณะของ Supabase ตัวเดียวกับเว็บ ตั้ง `EXPO_PUBLIC_SNAPSHOT_URL` เป็น URL ของ User API `/api/v1/snapshot` หากต้องการอ่านรอบข้อมูลเดียวกับเว็บ ใช้ native build ที่ลงทะเบียน scheme `airify-generationx` เพื่อรับลิงก์ยืนยันและกู้รหัส บน Android Emulator ใช้ `10.0.2.2` เพื่อเข้าถึงพอร์ตของเครื่องที่รันบริการ
+สำหรับโหมดบัญชี ให้ใช้ `apps/mobile/.env.example` ตั้งค่า `apps/mobile/.env` ด้วย URL และคีย์สาธารณะของ Supabase ตัวเดียวกับเว็บ ใช้ `EXPO_PUBLIC_SNAPSHOT_URL` เฉพาะกับ `/api/v1/snapshot` จำลองในเครื่อง Production ปิด v1 แล้ว การใช้ข้อมูลจริงจาก `/api/v2/areas?source=air4thai` ต้องเปลี่ยนตัวอ่านข้อมูลแอปตาม AFGX-005 ก่อน ใช้ native build ที่ลงทะเบียน scheme `airify-generationx` เพื่อรับลิงก์ยืนยันและกู้รหัส บน Android Emulator ใช้ `10.0.2.2` เพื่อเข้าถึงพอร์ตของเครื่องที่รันบริการ
 
 ## เอกสารวิศวกรรม
 

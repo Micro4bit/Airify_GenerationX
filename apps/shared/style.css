@@ -308,3 +308,8 @@ button:disabled {
 .map-tools button { width:auto; padding:6px 12px; margin:0; font-size:14px; min-height:36px; background:white;color:var(--ink);border:1px solid var(--line); }
 .map-tools a { margin-left:auto; color:var(--body); }
 .map-tools [data-map-status] { flex-basis:100%; color:var(--secondary); }
+
+/* Stations are distinct from estimated cells and stay legible at every zoom. */
+[data-station-id] { cursor: pointer; }
+[data-station-id]:focus > path { stroke: #172b4d; stroke-width: 2.5; }
+#station-reading { margin: 6px 0 10px; overflow-wrap: anywhere; }

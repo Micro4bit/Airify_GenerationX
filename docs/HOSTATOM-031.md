@@ -1,5 +1,8 @@
 # Airify GenerationX · การติดตั้งบน HostAtom
 
+> อัปเดต 0.7: สำหรับ Grid 20,300 ช่องและสถานี Air4Thai ต้อง build ชุด HostAtom ใหม่ตาม [REGIONAL-GRID-07.md](REGIONAL-GRID-07.md) เนื้อหาด้านล่างเป็นผลทดสอบ/ขั้นตอนของรุ่นเดิม 105 ช่อง
+
+
 ปลายทางคือ [airify.micro4bit.com](https://airify.micro4bit.com/) เท่านั้น ตรวจหัวข้อเว็บหลังติดตั้งให้เห็น Airify หน้า “ประเมินการรับสัมผัสฝุ่น” และเปิด [healthz](https://airify.micro4bit.com/healthz) เพื่อตรวจว่าส่ง host เป็น hostatom และ snapshotReady เป็น true เอกสารนี้อธิบายวิธีติดตั้ง การเผยแพร่โค้ดบน GitHub แยกจากการสลับเว็บไซต์จริง
 
 ## สถานะติดตั้ง 21 ธันวาคม 2569

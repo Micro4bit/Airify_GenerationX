@@ -1,12 +1,18 @@
 import { validateAreas, selectedIndex, nearest } from '/areas.js'
 import { annualScenario } from '/dose.js'
-import { basemap, mapXY, hexPoints } from '/basemap.js'
+import { basemap, mapXY, hexPoints, REGION_BOUNDS, regionalLayer, stationLayer, selectionMarker } from '/basemap.js'
 const $ = (id) => document.getElementById(id)
 const form = $('inputs'),
   place = $('place')
 const svg = 'http://www.w3.org/2000/svg'
 const base = basemap($('map'), $('map-tools'))
 const mapBounds = [-620,-620,11240,9240]
+let layerData, coverage
+$('map').addEventListener('click',event=>{
+  if (source!=='air4thai' || !data?.stations || stale || unavailable || !coverage) return
+  const row=coverage.pick($('map'),event)
+  if(row) choose(row.id)
+})
 let memberAssessment = false
 let scenarioConfirmed = false
 let data = null,
@@ -36,10 +42,32 @@ function choose(id) {
 function draw() {
   const map = $('map')
   map.replaceChildren()
+  $('station-reading').hidden=true
   const geo = source === 'air4thai' && Boolean(globalThis.geodesic)
-  base.set(geo,mapBounds)
+  if (data?.stations && !geo) {
+    base.set(false,mapBounds)
+    $('low').textContent=$('high').textContent='—'
+    $('station-reading').hidden=false
+    $('station-reading').textContent='โหลดการฉายพิกัดไม่สำเร็จ กรุณาโหลดหน้าใหม่'
+    return
+  }
+  const regional = geo && Boolean(data?.stations)
+  const bounds = regional || (geo && !data) ? REGION_BOUNDS : mapBounds
+  base.set(geo,bounds)
   if (!data || stale || unavailable) {
     $('low').textContent = $('high').textContent = '—'
+    return
+  }
+  if (regional) {
+    if (layerData!==data) {coverage=regionalLayer(data.results);layerData=data}
+    map.append(coverage.group)
+    $('low').textContent=coverage.hasValues?coverage.min.toFixed(1):'—'
+    $('high').textContent=coverage.hasValues?coverage.max.toFixed(1)+' µg/m³':'—'
+    const selected=data.results[place.selectedIndex]
+    if (selected) map.append(selectionMarker(selected))
+    map.append(stationLayer(data.stations,desc=>{$('station-reading').textContent=desc}))
+    $('station-reading').hidden=false
+    base.set(geo,bounds)
     return
   }
   const cells = data.results.filter(
@@ -209,7 +237,7 @@ function setSource(next) {
   $('source-toggle').disabled = false
   $('live-status').hidden = source === 'air4thai'
   $('region').textContent =
-    source === 'air4thai' ? 'กรุงเทพฯ · 10 × 8 กม.' : 'แผนที่ความเข้มข้น'
+    source === 'air4thai' ? 'กรุงเทพฯ และปริมณฑล' : 'แผนที่ความเข้มข้น'
   $('source').textContent =
     source === 'simulation' ? 'ข้อมูลจำลอง' : 'Air4Thai · ค่าประมาณ'
   $('source-toggle').textContent =
@@ -223,7 +251,7 @@ function setSource(next) {
   $('map-caption').textContent =
     source === 'simulation'
       ? 'เลือกช่องสีเพื่อดูค่า PM2.5 ช่องสีเทายังไม่มีข้อมูลรองรับ'
-      : 'กรุงเทพฯ 10 × 8 กม. · ทิศเหนืออยู่ด้านบน ระยะระหว่างศูนย์กลาง 1 กม. เลือกจาก GPS โดยประมาณบนอุปกรณ์ ช่องสีเทายังไม่มีข้อมูลรองรับ'
+      : 'กรุงเทพฯ และ 5 จังหวัดปริมณฑล · ระยะศูนย์กลาง 1 กม. ช่องสีเทายังไม่มีข้อมูลรองรับ · ▲ สถานี Air4Thai (ค่าที่วัดได้)'
   $('status').textContent = 'กำลังโหลด…'
   render()
 }
@@ -276,8 +304,16 @@ async function load(initial = false) {
       throw Error()
     $('status').textContent =
       'รอบข้อมูล ' + time(next.observedAt) + ' น. · เวลาไทย'
-    if (data?.observedAt === next.observedAt && !stale) return
+    if (data?.observedAt === next.observedAt && Boolean(data.stations)===Boolean(next.stations) && !stale) return
     data = next
+    $('station-reading').textContent=next.stations ? next.stations.length+' สถานี Air4Thai · กดสามเหลี่ยมเพื่อดูค่าที่วัดได้' : ''
+    if (source==='air4thai' && !next.stations) {
+      $('region').textContent='กรุงเทพฯ · พื้นที่เดิม'
+      $('map-caption').textContent='ข้อมูลรอบเดิม 10 × 8 กม. · รอข้อมูลจาก Grid ภูมิภาค'
+    } else if (source==='air4thai') {
+      $('region').textContent='กรุงเทพฯ และปริมณฑล'
+      $('map-caption').textContent='กรุงเทพฯ และ 5 จังหวัดปริมณฑล · ระยะศูนย์กลาง 1 กม. ช่องสีเทายังไม่มีข้อมูลรองรับ · ▲ สถานี Air4Thai (ค่าที่วัดได้)'
+    }
     unavailable = false
     stale =
       source === 'air4thai' &&

@@ -11,7 +11,7 @@ import { publish } from './engine/publish.js'
 
 import { engineView } from './services/engine-view.js'
 import { trialAccounts } from './services/trial.js'
-import { areaCache } from './services/area-cache.js'
+import { areaCache, acceptsGzip } from './services/area-cache.js'
 const SHARED_ASSETS = new Map([
   ['/basemap.js', ['text/javascript; charset=utf-8', resolve('apps/shared/basemap.js')]],
   ['/geographiclib.js', ['text/javascript; charset=utf-8', resolve('node_modules/geographiclib-geodesic/geographiclib-geodesic.min.js')]],
@@ -646,12 +646,16 @@ export function endpoint(app, getSnapshot, options = {}) {
         'Cache-Control',
         app === 'user' ? 'public, max-age=30' : 'private, no-store',
       )
-      res.setHeader('ETag', selected.etag)
-      if (app === 'user' && req.headers['if-none-match'] === selected.etag)
+      const zip = selected.gzip && acceptsGzip(req.headers['accept-encoding'])
+      const etag = zip ? selected.gzipEtag : selected.etag
+      if (selected.gzip) res.setHeader('Vary', app==='user'?'Accept-Encoding':'Authorization, Cookie, Accept-Encoding')
+      if (zip) res.setHeader('Content-Encoding', 'gzip')
+      res.setHeader('ETag', etag)
+      if (app === 'user' && req.headers['if-none-match'] === etag)
         return res.writeHead(304).end()
       return res
         .writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' })
-        .end(selected.body)
+        .end(zip ? selected.gzip : selected.body)
     }
     if (pathname === '/api/v1/snapshot') {
       const current = getSnapshot()

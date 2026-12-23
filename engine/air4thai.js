@@ -1,5 +1,6 @@
 import { getStationData } from './air4thai-https.js'
 import { project, calculateAreas } from './areas.js'
+import { REGION, inRegion } from '../apps/shared/areas.js'
 const url = 'https://air4thai.pcd.go.th/services/getNewAQI_JSON.php'
 const number = (value) =>
   typeof value === 'number'
@@ -17,7 +18,7 @@ function parseStation(row, now) {
   if (!(lat >= 5 && lat <= 21 && lon >= 97 && lon <= 106))
     throw Error('coordinate')
   const { x, y } = project({ lat, lon })
-  if (Math.hypot(x - 5000, y - 4000) > 30000) throw Error('outside_pilot')
+  if (!inRegion(x, y, REGION.stationBuffer)) throw Error('outside_pilot')
   const pm25 = number(reading?.PM25?.value)
   if (!Number.isFinite(pm25) || pm25 < 0) throw Error('pm25')
   const unit = reading.PM25.unit
@@ -44,7 +45,8 @@ function parseStation(row, now) {
     throw Error('time')
   if (timestamp > now || now - timestamp > 2 * 3600000)
     throw Error('stale_or_future')
-  return { id, x, y, pm25, timestamp }
+  const name = String(row.nameTH || row.nameEN || id).trim().slice(0,160) || id
+  return { id, name, lat, lon, x, y, pm25, timestamp }
 }
 export function normalize(raw, now = Date.now()) {
   if (!Array.isArray(raw?.stations) || raw.stations.length > 5000)

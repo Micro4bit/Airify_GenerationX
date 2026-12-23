@@ -1,7 +1,8 @@
 import geographic from 'geographiclib-geodesic'
-import { estimate } from './core.js'
+import { estimate, convexHull, strictlyInsideHull } from './core.js'
+import { REGION, cellPoint } from '../apps/shared/areas.js'
 const earth = geographic.Geodesic.WGS84
-// Fixed WGS84 azimuthal equidistant pilot plane, 10 × 8 km.
+// Fixed WGS84 azimuthal equidistant plane; preserve the original local origin and IDs.
 const center = { lat: 13.7563, lon: 100.5018 }
 export function project({ lat, lon }) {
   const { s12, azi1 } = earth.Inverse(center.lat, center.lon, lat, lon)
@@ -19,6 +20,15 @@ export function unproject({ x, y }) {
 }
 export function grid(source) {
   const points = []
+  if (source === 'air4thai') {
+    for (let row = REGION.minRow; row <= REGION.maxRow; row++) {
+      for (let col = REGION.minCol; col <= REGION.maxCol; col++) {
+        const point = cellPoint(row, col)
+        points.push({ ...point, ...unproject(point) })
+      }
+    }
+    return points
+  }
   for (let row = 0; row < 10; row++) {
     const y = row * 500 * Math.sqrt(3)
     for (let x = (row % 2) * 500; x <= 10000; x += 1000) {
@@ -29,7 +39,6 @@ export function grid(source) {
         x,
         y,
       }
-      if (source === 'air4thai') Object.assign(point, unproject(point))
       points.push(point)
     }
   }
@@ -41,16 +50,24 @@ export function calculateAreas(input) {
     throw Error('Unknown data source')
   const targets =
     source === 'simulation' ? [...input.targets, ...grid(source)] : grid(source)
-  const results = targets.map((point) => estimate(stations, point))
+  const hull = source === 'air4thai' ? convexHull(stations) : null
+  const results = targets.map((point) =>
+    hull && !strictlyInsideHull(hull, point)
+      ? { point, status: 'unavailable' }
+      : estimate(stations, point, hull),
+  )
   if (!results.some((r) => r.status === 'ok')) throw Error('No covered cells')
-  return { source, observedAt, method: 'IDW-3', results }
+  return { source, observedAt, method: 'IDW-3', results, ...(source === 'air4thai' ? { stations } : {}) }
 }
-export function areaView({ source, observedAt, method, results }) {
+export function areaView({ source, observedAt, method, results, stations }) {
   return {
     source,
     observedAt,
     method,
     unit: 'µg/m³',
+    ...(source === 'air4thai' ? { stations: stations.map(s => ({
+      id: s.id, name: s.name || s.id, ...unproject(s), pm25: s.pm25,
+    })) } : {}),
     results: results.map(({ point, status, pm25 }) => {
       const { id, name, x, y, lat, lon } = point
       return {

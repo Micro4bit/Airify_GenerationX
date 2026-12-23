@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -69,9 +69,11 @@ test('PHP cache only publishes complete, fresh, public hours and preserves a val
       observedAt: '2026-12-20T01:00:00.000Z',
     }),
   )
-  const verify = spawnSync(cmd, ['tests/hostatom-cache.php', out], {
-    input: JSON.stringify(fixture),
+  const path = join(out, 'test-fixture.json')
+  writeFileSync(path, JSON.stringify(fixture))
+  const verify = spawnSync(cmd, ['tests/hostatom-cache.php', out, path], {
     encoding: 'utf8',
+    maxBuffer: 12 * 1024 * 1024,
   })
   assert.equal(verify.status, 0, verify.stderr + verify.stdout)
   assert.match(verify.stdout, /Cache tests passed/)

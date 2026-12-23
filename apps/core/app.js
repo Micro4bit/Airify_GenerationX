@@ -1,4 +1,4 @@
-import { basemap, mapXY, hexPoints } from '/basemap.js'
+import { basemap, mapXY, hexPoints, REGION_BOUNDS, regionalLayer, stationLayer, selectionMarker } from '/basemap.js'
 const $ = (id) => document.getElementById(id)
 const viewer = location.pathname === '/engine/'
 let expiry,
@@ -13,7 +13,12 @@ const timeLabel = (stamp) =>
 const place = $('place')
 const toggle = $('toggle')
 let results = [],
-  heat = true
+  heat = true, stations = [], coverage = null
+$('plot').addEventListener('click',event=>{
+  if(!live || !coverage) return
+  const row=coverage.pick($('plot'),event)
+  if(row){place.value=row.id;draw()}
+})
 const primary = 'var(--primary)',
   ink = 'var(--ink)'
 const base = basemap($('plot'), $('map-tools'))
@@ -46,12 +51,35 @@ function draw() {
         '#area=' +
         encodeURIComponent(r.point.id)
       : '/'
-  if (!r) return
+  if (!r && !coverage) return
   $('metrics').replaceChildren()
   $('plot').replaceChildren()
-  toggle.disabled = r.status !== 'ok'
-  if (toggle.disabled) {
-    base.set(live && Boolean(globalThis.geodesic),[-620,-620,11240,9240])
+  const regional = live && coverage
+  $('map-region').textContent=regional?'กรุงเทพฯ และปริมณฑล':'10 × 8 กม.'
+  $('other-stations').hidden=!regional
+  $('station-reading').hidden=!regional
+  toggle.disabled = !regional && r?.status !== 'ok'
+  if (regional) {
+    const plot=$('plot')
+    if(heat) plot.append(coverage.group)
+    const roles=new Map()
+    if(r) plot.append(selectionMarker(r.point))
+    if(r?.status==='ok') {
+      const triangle=document.createElementNS('http://www.w3.org/2000/svg','polygon')
+      triangle.setAttribute('points',r.nodes.map(xy).join(' '))
+      triangle.setAttribute('fill','none')
+      triangle.setAttribute('stroke',primary)
+      triangle.setAttribute('stroke-width','2')
+      triangle.setAttribute('vector-effect','non-scaling-stroke')
+      plot.append(triangle)
+      r.nodes.forEach((node,i)=>roles.set(node.id,'ABC'[i]))
+      roles.set(r.anchor.id,'D')
+    }
+    plot.append(stationLayer(stations,desc=>{$('station-reading').textContent=desc},roles))
+    base.set(Boolean(globalThis.geodesic),REGION_BOUNDS)
+  }
+  if (r?.status !== 'ok') {
+    if(!regional) base.set(live && Boolean(globalThis.geodesic),[-620,-620,11240,9240])
     $('value').textContent = '—'
     $('detail').textContent = 'ไม่มีชุดสถานีที่ครอบคลุมจุดนี้และ Anchor'
     return
@@ -68,6 +96,7 @@ function draw() {
     )
     $('stations').append(tile)
   }
+  if (!regional) {
   const polygon = nodes.map(xy).join(' ')
   const box = nodes.map(xy)
   const x0 = Math.min(-320, ...box.map((p) => p[0] - 750)),
@@ -90,6 +119,7 @@ function draw() {
     <polygon points="${polygon}" fill="${primary}" fill-opacity=".035" stroke="${primary}" stroke-width="50"/>
     ${nodes.map((n, i) => marker(n, 'ABC'[i])).join('')}${marker(anchor, 'D')}${marker(point, '')}`
   base.set(live && Boolean(globalThis.geodesic),bounds)
+  }
   $('value').textContent = r.pm25.toFixed(2)
   for (const [key, value] of [
     ['ระยะผู้ใช้ถึง D', Math.round(r.distanceM) + ' ม.'],
@@ -124,6 +154,12 @@ let closed = false,
   timer
 function clear() {
   results = []
+  coverage=null
+  stations=[]
+  $('other-stations').hidden=true
+  $('station-reading').hidden=true
+  $('station-reading').textContent=''
+  $('map-region').textContent='10 × 8 กม.'
   $('overview').replaceChildren()
   base.set(false,[-320,-480,10640,8960])
   if (viewer) $('to-user').href = '/'
@@ -240,6 +276,8 @@ async function load() {
     if (closed || request !== loadId) return
     const id = place.value
     results = data.results
+    coverage=null
+    stations=[]
     const valid = results.filter(r=>r.status==='ok')
     const values = valid.map(r=>r.pm25)
     const errors = valid.map(r=>r.error).filter(Number.isFinite)
@@ -253,7 +291,14 @@ async function load() {
       const card=document.createElement('article'), name=document.createElement('span'), number=document.createElement('strong')
       name.textContent=label;number.textContent=value;card.append(name,number);$('overview').append(card)
     }
-    if (live) {
+    if (live && Array.isArray(data.stations) && globalThis.geodesic) {
+      stations=data.stations
+      coverage=regionalLayer(results.map(r=>({...r.point,status:r.status,pm25:r.pm25})))
+      $('station-reading').textContent=stations.length+' สถานี Air4Thai · กดสามเหลี่ยมเพื่อดูค่าที่วัดได้'
+    } else if (live && Array.isArray(data.stations)) {
+      throw Error('Map projection missing')
+    } else if (live) {
+      // Legacy snapshot during the rollout.
       const cells = results
         .filter((r) => r.status === 'ok')
         .map((r) => ({ ...r.point, pm25: r.pm25 }))
@@ -276,7 +321,7 @@ async function load() {
       (live && Date.now() - Date.parse(data.observedAt) > 7200000
         ? ' · ข้อมูลเก่า'
         : '')
-    if (place.selectedIndex < 0) {
+    if (place.selectedIndex < 0 && !coverage) {
       $('stations').replaceChildren()
       if (viewer) $('to-user').href = '/'
       $('plot').replaceChildren()

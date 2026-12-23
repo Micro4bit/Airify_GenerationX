@@ -20,12 +20,29 @@ export function idw(nodes, p) {
   return weighted / total
 }
 
+// A point or anchor on/outside the convex hull cannot be strictly inside ABC.
+export function convexHull(points) {
+  const sorted = [...points].sort((a,b) => a.x-b.x || a.y-b.y)
+  function half(rows) {
+    const hull = []
+    for (const p of rows) {
+      while (hull.length >= 2 && cross(hull.at(-2), hull.at(-1), p) <= 0) hull.pop()
+      hull.push(p)
+    }
+    return hull.slice(0,-1)
+  }
+  return [...half(sorted), ...half(sorted.toReversed())]
+}
+export function strictlyInsideHull(hull, p) {
+  return hull.length >= 3 && hull.every((a,i) => cross(a,hull[(i+1)%hull.length],p) > 0)
+}
 // Hold the nearest station out before choosing any vertices.
-export function select(stations, point) {
+export function select(stations, point, hull) {
   const [anchor, ...pool] = [...stations].sort(
     (a, b) =>
       distance(a, point) - distance(b, point) || a.id.localeCompare(b.id),
   )
+  if (hull && (!anchor || !strictlyInsideHull(hull, anchor))) return null
   for (let i = 0; i < pool.length - 2; i++) {
     for (let j = i + 1; j < pool.length - 1; j++) {
       for (let k = j + 1; k < pool.length; k++) {
@@ -70,8 +87,8 @@ function validate(points) {
     throw Error('Invalid points')
 }
 
-export function estimate(stations, point) {
-  const selected = select(stations, point)
+export function estimate(stations, point, hull) {
+  const selected = select(stations, point, hull)
   if (!selected) return { point, status: 'unavailable' }
   const { nodes, anchor } = selected
   const predicted = idw(nodes, anchor)

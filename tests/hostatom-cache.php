@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace AFGX;
 
 require $argv[1] . '/gateway.php';
-$doc = decode(file_get_contents('php://stdin'));
+$doc = decode(file_get_contents($argv[2]));
 $now = strtotime($doc['observedAt']) + 60;
 $file = $argv[1] . '/test.json';
 $encode = fn($v) => json_encode($v, JSON_THROW_ON_ERROR);
@@ -24,8 +24,13 @@ function rejectSample(array $data, int $time): void {
 rejectSample($doc, $now+7200);
 rejectSample($doc, $now-120);
 foreach (['source'=>'simulation','method'=>'unknown','observedAt'=>'2026-12-20T00:00:00.000Z',
-          'results'=>array_slice($doc['results'],0,104), 'internal'=>[]] as $key=>$value) {
+          'results'=>array_slice($doc['results'],0,-1), 'internal'=>[]] as $key=>$value) {
     rejectSample(array_replace($doc, [$key=>$value]), $now);
+}
+foreach (['id'=>$doc['stations'][1]['id'],'pm25'=>-3,'anchor'=>[]] as $key=>$value) {
+    $bad=$doc;
+    $bad['stations'][0][$key]=$value;
+    rejectSample($bad,$now);
 }
 foreach (['pm25'=>-3,'nodes'=>[],'lat'=>null,'anchor'=>[],'id'=>$doc['results'][1]['id']] as $key=>$value) {
     $bad = $doc;

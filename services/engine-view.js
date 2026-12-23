@@ -1,6 +1,7 @@
 // Read-only pilot viewer. This never grants access to the local operator server.
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { acceptsGzip } from './area-cache.js'
 import { build } from '../engine/core.js'
 
 export function engineView({ key, hostname, secure, areas, now = Date.now }) {
@@ -113,6 +114,13 @@ export function engineView({ key, hostname, secure, areas, now = Date.now }) {
         return fail(503)
       const data = areas.get('air4thai', 'core')
       if (!data) return fail(503)
+      if (data.gzip) {
+        res.setHeader('Vary','Cookie, Accept-Encoding')
+        if (acceptsGzip(req.headers['accept-encoding'])) {
+          res.setHeader('Content-Encoding','gzip')
+          return res.end(data.gzip)
+        }
+      }
       return res.end(data.body)
     }
     return fail(404)

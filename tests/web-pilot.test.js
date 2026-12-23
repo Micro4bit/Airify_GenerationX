@@ -10,7 +10,7 @@ import { areaCache } from '../services/area-cache.js'
 import { fetchAreas, normalize } from '../engine/air4thai.js'
 import { areaView, grid, unproject, project } from '../engine/areas.js'
 import { inside } from '../engine/core.js'
-import { nearest, validateAreas, selectedIndex } from '../apps/shared/areas.js'
+import { REGION, REGION_COUNT, nearest, validateAreas, selectedIndex } from '../apps/shared/areas.js'
 
 const input = JSON.parse(readFileSync('fixtures/hour.json', 'utf8'))
 const now = Date.parse(input.observedAt)
@@ -36,14 +36,26 @@ async function serve(t, server) {
 }
 test('fixed 1 km centre spacing, WGS84 round trip and selection by ID', () => {
   const rows = grid('air4thai')
-  assert.equal(rows.length, 105)
+  assert.equal(rows.length, REGION_COUNT)
+  assert.equal(rows.length, 20300)
+  assert.equal(new Set(rows.map(p=>p.id)).size, rows.length)
   assert.equal(rows[1].x - rows[0].x, 1000)
-  assert.ok(Math.abs(Math.hypot(rows[11].x, rows[11].y) - 1000) < 1e-7)
-  for (const p of rows) {
+  const next = rows[REGION.maxCol-REGION.minCol+1]
+  assert.ok(Math.abs(Math.hypot(next.x-rows[0].x,next.y-rows[0].y)-1000)<1e-7)
+  const legacy=rows.find(p=>p.id==='bkk-E6')
+  assert.equal(legacy.x,5000)
+  assert.equal(legacy.y,4*500*Math.sqrt(3))
+  for (const p of rows.filter((_,i)=>i%149===0)) {
     const q = project(p)
     assert.ok(Math.hypot(p.x - q.x, p.y - q.y) < 1e-4)
     assert.equal(nearest(rows, p.lat, p.lon).id, p.id)
   }
+  // Conservative rectangular envelope covers province extent/corner checks.
+  // Centre/edge samples (lat, lon): Bangkok, Nonthaburi, Pathum Thani,
+  // Nakhon Pathom, Samut Prakan and Samut Sakhon.
+  for(const [lat,lon] of [[13.75,100.5],[14.14,100.26],[14.276,100.95],
+      [14.177,99.8078],[13.4791,100.9639],[13.417,100.014]])
+    assert.ok(nearest(rows,lat,lon), 'missing province extent '+lat+','+lon)
   assert.equal(nearest(rows, 0, 0), null)
   const id = rows.shift().id
   assert.equal(selectedIndex(rows, id), -1)
@@ -78,6 +90,19 @@ test('hourly inputs reject duplicate, invalid, stale and future values without m
     /503/,
   )
 })
+test('regional ingestion accepts distant metropolitan stations and rejects far-away ones', () => {
+  const sample=stations[0]
+  const regional=[
+    {...sample,stationID:'nakhon-pathom',nameTH:'นครปฐม',lat:13.8199,long:100.0622},
+    {...sample,stationID:'pathum-thani',lat:14.1,long:100.7},
+    {...sample,stationID:'samutsakhon',lat:13.54,long:100.1},
+    {...sample,stationID:'outside',lat:18.7,long:98.9}
+  ]
+  const {batches,rejected}=normalize({stations:regional},now)
+  assert.equal(batches[0].stations.length,3)
+  assert.equal(batches[0].stations[0].name,'นครปฐม')
+  assert.equal(rejected.outside_pilot,1)
+})
 test('each covered cell has D held out, nearest to its centre, both strictly inside ABC', async () => {
   const { snapshot } = await fetchAreas({ fetchImpl: fake, now })
   const result = validateAreas(areaView(snapshot))
@@ -92,10 +117,14 @@ test('each covered cell has D held out, nearest to its centre, both strictly ins
       ),
     )
   }
-  assert.doesNotMatch(
-    JSON.stringify(result),
-    /anchor|nodes|predicted|error|stations/,
-  )
+  assert.equal(result.stations.length, stations.length)
+  for (const station of result.stations)
+    assert.deepEqual(Object.keys(station).sort(), ['id','lat','lon','name','pm25'])
+  assert.ok(result.results.some(r=>r.status==='unavailable' && r.pm25===null))
+  assert.doesNotMatch(JSON.stringify(result.results), /anchor|nodes|predicted|error/)
+  assert.throws(()=>validateAreas({...result,stations:[...result.stations,{...result.stations[0]}]}))
+  assert.throws(()=>validateAreas({...result,results:result.results.slice(1)}))
+  assert.throws(()=>validateAreas({...result,stations:result.stations.map(s=>({...s,anchor:'private'}))}))
   result.results[0].nodes = []
   assert.throws(() => validateAreas(result))
 })
@@ -112,6 +141,7 @@ test('cache preserves successful hour after a failed update, supports 304 and ke
   assert.equal((await fetch(url)).status, 503)
   await areas.update(() => fetchAreas({ fetchImpl: fake, now }))
   const good = await fetch(url)
+  assert.equal(good.headers.get('content-encoding'),'gzip')
   const tag = good.headers.get('etag')
   assert.ok(tag)
   assert.equal(validateAreas(await good.json()).source, 'air4thai')

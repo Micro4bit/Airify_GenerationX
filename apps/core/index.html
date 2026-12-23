@@ -52,13 +52,14 @@
       <section class="tinted">
         <div class="row">
           <h2>สามเหลี่ยมสถานี</h2>
-          <small>10 × 8 กม.</small>
+          <small id="map-region">10 × 8 กม.</small>
         </div>
 <div class="map-tools" id="map-tools" hidden>
           <button type="button" data-map-in aria-label="ซูมเข้า">+</button><button type="button" data-map-out aria-label="ซูมออก">−</button><button type="button" data-map-reset>กลับพื้นที่นำร่อง</button>
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
           <span data-map-status role="status"></span>
         </div>
+        <p id="station-reading" role="status" class="meta" hidden></p>
         <svg
           viewBox="-320 -480 10640 8960"
           role="img"
@@ -66,7 +67,7 @@
           id="plot"
         ></svg>
         <div class="key">
-          <span>▲ สถานี A B C</span><span>◆ Anchor D</span><span>◎ ผู้ใช้</span>
+          <span>▲ สถานี A B C</span><span>◆ Anchor D</span><span>◎ ผู้ใช้</span><span id="other-stations" hidden>▲ สถานีอื่น (Air4Thai)</span>
         </div>
       </section>
       <section>
@@ -80,7 +81,7 @@
     </div>
     <div id="stations"></div>
     <p class="meta note">
-      IDW · สีเข้มหมายถึงค่าฝุ่นสูงขึ้นในสามเหลี่ยมนี้ ระยะระหว่างศูนย์กลางช่อง 1 กม. ค่าที่ D
+      IDW · สีเข้มหมายถึงค่าฝุ่นประมาณสูงขึ้น ช่องสีเทาคือไม่มีข้อมูลรองรับ ระยะระหว่างศูนย์กลางช่อง 1 กม. ค่าที่ D
       ใช้ตรวจสอบเท่านั้น
     </p>
   </main>

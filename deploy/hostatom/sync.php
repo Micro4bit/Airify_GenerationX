@@ -15,8 +15,8 @@ $lock = fopen($state . '/sync.lock', 'c');
 if (!$lock) exit(1);
 if (!flock($lock, LOCK_EX | LOCK_NB)) exit(0);
 $now = time();
-[$before] = savedHour(CACHE);
-if ($before === intdiv($now, 3600) * 3600) {
+[$before, $current] = savedHour(CACHE);
+if ($before === intdiv($now, 3600) * 3600 && isset(decode($current)['stations'])) {
     echo "Current hour already cached.\n";
     exit(0);
 }

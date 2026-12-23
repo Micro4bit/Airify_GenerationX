@@ -1,7 +1,20 @@
+import { gzipSync } from 'node:zlib'
+import { createHash } from 'node:crypto'
 import { fetchAreas } from '../engine/air4thai.js'
 import { areaView, calculateAreas } from '../engine/areas.js'
 import { validateAreas } from '../apps/shared/areas.js'
 
+export function acceptsGzip(header = '') {
+  return header.split(',').some(entry => {
+    const [coding,...params]=entry.trim().toLowerCase().split(';')
+    return coding.trim()==='gzip' && !params.some(p=>/^\s*q\s*=\s*0(?:\.0*)?\s*$/.test(p))
+  })
+}
+function compressed(encoded, live) {
+  if (!live) return encoded
+  const gzip = gzipSync(encoded.body)
+  return {...encoded, gzip, gzipEtag:'"'+createHash('sha256').update(gzip).digest('hex')+'"'}
+}
 export function areaCache(encode) {
   let simulation,
     live,
@@ -11,8 +24,8 @@ export function areaCache(encode) {
   const prepare = (snapshot) => ({
     time: Date.parse(snapshot.observedAt),
     ids: new Set(snapshot.results.map((r) => r.point.id)),
-    user: encode(validateAreas(areaView(snapshot))),
-    core: encode(snapshot),
+    user: compressed(encode(validateAreas(areaView(snapshot))), snapshot.source==='air4thai'),
+    core: compressed(encode(snapshot), snapshot.source==='air4thai'),
   })
   function seed(input) {
     simulation = prepare(calculateAreas(input))

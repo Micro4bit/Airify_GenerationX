@@ -22,8 +22,7 @@ type Snapshot = {
   observedAt: string
   results: Array<
     { id: string; name: string } & (
-      | { status: 'ok'; pm25: number }
-      | { status: 'unavailable'; pm25: null }
+      { status: 'ok'; pm25: number } | { status: 'unavailable'; pm25: null }
     )
   >
 }
@@ -45,14 +44,20 @@ export default function App() {
   const [snapshotNotice, setSnapshotNotice] = useState('')
   const [loadingSnapshot, setLoadingSnapshot] = useState(false)
   const snapshotUrl = process.env.EXPO_PUBLIC_SNAPSHOT_URL
-  const editing = tab === 1
   const openArea = useCallback(() => setTab(0), [])
   const openAccount = useCallback(() => setTab(2), [])
   const clearPrivate = useCallback(() => {
+    setTab((current) => (current === 1 ? 0 : current))
     setArea(0)
     setInputs({ kg: '70', hours: '1', rate: '0.5' })
   }, [])
   const account = useAccount(openAccount, openArea, clearPrivate)
+
+  const member = !!account.session && account.form !== 'reset'
+  const editing = member && tab === 1
+  const activeTab = !member && tab === 1 ? 0 : tab
+  const tabs = member ? [0, 1, 2] : [0, 2]
+  const labels = ['พื้นที่', 'การรับสัมผัส', 'บัญชี']
 
   const refresh = useCallback(async () => {
     if (!snapshotUrl) return
@@ -118,7 +123,9 @@ export default function App() {
     rate >= 0.01
   const ready = row.status === 'ok'
   const dose =
-    valid && ready ? annualScenario(row.pm25, rate, hours, kg).toFixed(3) : '—'
+    editing && valid && ready
+      ? annualScenario(row.pm25, rate, hours, kg).toFixed(3)
+      : '—'
   return (
     <SafeAreaProvider>
       <SafeAreaView style={s.page}>
@@ -148,12 +155,18 @@ export default function App() {
                   <Text style={s.number}>
                     {ready ? row.pm25.toFixed(2) : '—'}
                   </Text>
-                  <Text style={s.label}>ADD · µg/kg/day</Text>
-                  <Text accessibilityLiveRegion="polite" style={s.dose}>
-                    {dose}
-                  </Text>
+                  {editing && (
+                    <>
+                      <Text style={s.label}>ADD · µg/kg/day</Text>
+                      <Text accessibilityLiveRegion="polite" style={s.dose}>
+                        {dose}
+                      </Text>
+                    </>
+                  )}
                   {!ready && <Text>ไม่มีข้อมูลสำหรับจุดนี้</Text>}
-                  {!valid && <Text>กรอกค่าบวกและเวลาไม่เกิน 24 ชั่วโมง</Text>}
+                  {editing && !valid && (
+                    <Text>กรอกค่าบวกและเวลาไม่เกิน 24 ชั่วโมง</Text>
+                  )}
                 </View>
                 {editing
                   ? keys.map((key) => (
@@ -184,9 +197,9 @@ export default function App() {
                         </Text>
                       </Pressable>
                     ))}
-                <Text style={s.label}>
-                  สมมติให้รับสัมผัสช่วงเดิมทุกวัน 365 วัน ข้อมูลใช้ทดสอบเท่านั้น
-                </Text>
+                {editing && (
+                  <Text style={s.label}>สมมติให้รับสัมผัสช่วงเดิมทุกวัน 365 วัน</Text>
+                )}
                 {snapshotNotice ? (
                   <Text accessibilityLiveRegion="polite" style={s.label}>
                     {snapshotNotice}
@@ -200,9 +213,7 @@ export default function App() {
                     onPress={() => void refresh()}
                   >
                     <Text style={s.link}>
-                      {loadingSnapshot
-                        ? 'กำลังอัปเดตข้อมูล'
-                        : 'อัปเดตข้อมูลจำลอง'}
+                      {loadingSnapshot ? 'กำลังอัปเดตข้อมูล' : 'อัปเดตข้อมูลจำลอง'}
                     </Text>
                   </Pressable>
                 )}
@@ -210,18 +221,20 @@ export default function App() {
             )}
           </ScrollView>
           <View style={s.tabs}>
-            {['พื้นที่', 'ตั้งค่า ADD', 'บัญชี'].map((label, i) => (
+            {tabs.map((i) => (
               <Pressable
-                key={label}
+                key={i}
                 accessibilityRole="tab"
-                accessibilityState={{ selected: tab === i }}
+                accessibilityState={{ selected: activeTab === i }}
                 style={s.tab}
                 onPress={() => {
                   Keyboard.dismiss()
                   setTab(i)
                 }}
               >
-                <Text style={tab === i ? s.link : s.text}>{label}</Text>
+                <Text style={activeTab === i ? s.link : s.text}>
+                  {labels[i]}
+                </Text>
               </Pressable>
             ))}
           </View>

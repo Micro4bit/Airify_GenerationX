@@ -178,14 +178,13 @@ function render() {
   $('assessment').hidden = !map
   $('assessment').dataset.view = health ? 'member' : 'public'
   $('account-link').href = user ? '/account' : '/login'
-  $('account-link').textContent = user ? 'บัญชีของฉัน' : 'เข้าสู่ระบบ'
+  $('account-label').textContent = user ? 'บัญชีของฉัน' : 'เข้าสู่ระบบ'
   $('register-link').hidden = !!user
-  $('health-link').hidden = !user || health || recovery
-  $('guest-action').hidden = health
-  $('assessment-link').href = user ? '/health' : '/signup'
-  $('assessment-link').textContent = user
-    ? 'ประเมินการรับสัมผัสของฉัน'
-    : 'สมัครสมาชิกเพื่อประเมิน'
+  $('health-link').hidden = !user || recovery
+  for (const link of document.querySelectorAll('.user-nav a')) {
+    if (link.pathname === path) link.setAttribute('aria-current', 'page')
+    else link.removeAttribute('aria-current')
+  }
   for (const id of [
     'member-reading',
     'member-method',
@@ -355,7 +354,10 @@ document.addEventListener('click', (e) => {
   )
     return
   e.preventDefault()
-  if (!busy) go(link.pathname)
+  if (busy) return
+  if (link.matches('.brand') && !$('national').hidden) $('back-map').click()
+  if (link.pathname !== location.pathname) go(link.pathname)
+  window.scrollTo(0, 0)
 })
 window.addEventListener('popstate', () => {
   phone = ''

@@ -390,7 +390,6 @@ async function load() {
     $('reload').disabled = false
   }
 }
-$('source').textContent = 'Air4Thai · PM2.5'
 overview()
 openProvince(province)
 load()

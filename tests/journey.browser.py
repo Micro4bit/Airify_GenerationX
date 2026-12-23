@@ -92,9 +92,30 @@ endpoint('user',()=>null,{production:true,auth:{mode:'supabase',configured:true,
    page.set_viewport_size({'width':width,'height':850})
    assert page.evaluate('document.documentElement.scrollWidth')==width
    if width==390 and os.environ.get('CAPTURE'):page.screenshot(path='/tmp/phone.png',full_page=True)
-   assert page.locator('#map').bounding_box()['y']<page.locator('#guest-action').bounding_box()['y']
+   nav=page.locator('.user-nav')
+   assert nav.locator('a:visible').count()==3
+   assert nav.locator('a:visible').evaluate_all('els=>els.map(a=>a.pathname)')==['/','/login','/signup']
+   assert not any(t in page.locator('body').inner_text() for t in ['ADD','รับสัมผัส','ประเมิน','ทดลอง'])
+   assert page.locator('.brand svg').count()==0
+   assert page.locator('.brand').evaluate("el=>getComputedStyle(el,'::before').backgroundColor")=='rgb(83, 58, 253)'
+   box=nav.bounding_box()
+   if width<=850:
+    assert box['y']+box['height']>=845
+    expect(page.locator('.map-label')).to_be_visible()
+   else:
+    assert box['y']<24
+    expect(page.locator('.wordmark')).to_be_visible()
+   if os.environ.get('CAPTURE'):page.screenshot(path=f'/tmp/home{width}.png')
   page.select_option('#place','bkk-E5')
-  page.click('#assessment-link')
+  page.set_viewport_size({'width':390,'height':850})
+  page.click('#account-link')
+  expect(page.locator('#account-label')).to_have_text('เข้าสู่ระบบ')
+  expect(page.locator('#account-link')).to_have_attribute('aria-current','page')
+  page.click('a.brand')
+  expect(page.locator('#place')).to_have_value('bkk-E5')
+  page.click('#register-link')
+  expect(page.locator('#register-link')).to_have_attribute('aria-current','page')
+  page.set_viewport_size({'width':1440,'height':850})
   expect(page.locator('#account-title')).to_have_text('สร้างบัญชี Airify')
   if os.environ.get('CAPTURE'):page.screenshot(path='/tmp/login.png',full_page=True)
   page.fill('[name=phone]','081 234 5678')

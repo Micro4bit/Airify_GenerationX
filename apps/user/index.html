@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="referrer" content="no-referrer" />
     <title>แผนที่คุณภาพอากาศ · Airify</title>
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/account.css" />
@@ -25,10 +25,21 @@
         <p class="meta" id="status" role="status">กำลังโหลดข้อมูล…</p>
         <button id="reload">อัปเดตข้อมูล</button>
       </div>
-      <div id="sources" hidden>
-        <button id="source-toggle" class="link-action">ดูข้อมูล Air4Thai</button
-        ><span id="live-status" class="meta"></span>
+      <div id="national">
+        <div class="country-map">
+          <svg id="thailand" role="group" aria-label="ประเทศไทย 77 จังหวัด"></svg>
+          <div class="country-key"><span>เปิดบริการ</span><span>ยังไม่เปิดบริการ</span></div>
+        </div>
+        <aside>
+          <h2>กรุงเทพฯ และปริมณฑล</h2>
+          <p class="meta">เลือกจังหวัดเพื่อดูช่อง 1 กม. และสถานีตรวจวัด</p>
+          <div id="province-list"></div>
+          <p class="meta">PM2.5 เฉลี่ยจากช่องที่มีค่าประมาณในจังหวัด หน่วย µg/m³</p>
+        </aside>
       </div>
+      <div id="regional" hidden>
+        <button type="button" id="back-country" class="link-action">← ประเทศไทย</button>
+        <label>จังหวัด<select id="province"></select></label>
       <div class="grid">
         <section class="map">
           <div class="row">
@@ -36,8 +47,7 @@
             <span class="badge">1 กม.</span>
           </div>
           <div class="map-tools" id="map-tools" hidden>
-          <button type="button" data-map-in aria-label="ซูมเข้า">+</button><button type="button" data-map-out aria-label="ซูมออก">−</button><button type="button" data-map-reset>กลับพื้นที่นำร่อง</button>
-          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+          <button type="button" data-map-in aria-label="ซูมเข้า">+</button><button type="button" data-map-out aria-label="ซูมออก">−</button><button type="button" data-map-reset>จัดภาพให้พอดี</button>
           <span data-map-status role="status"></span>
         </div>
           <p id="station-reading" class="meta" role="status" hidden></p>
@@ -46,7 +56,8 @@
             viewBox="-620 -620 11240 9240"
             aria-label="แผนที่แบบช่องหกเหลี่ยม เลือกพื้นที่ได้จากรายการตำแหน่ง"
           ></svg>
-          <div class="scale">
+          <p id="map-empty" class="meta" hidden></p>
+          <div class="scale" id="scale">
             <span id="low"></span
             ><span class="steps" aria-hidden="true"
               ><i></i><i></i><i></i><i></i><i></i></span
@@ -89,7 +100,7 @@
             <p class="meta note">
               ใช้ค่า PM2.5 ประมาณจาก 3 สถานี
               และสมมติว่ารับสัมผัสในช่วงเวลาที่กำหนดซ้ำทุกวันเป็นเวลา 365 วัน
-              ผลนี้ใช้ทดลองระบบเท่านั้น ข้อมูลส่วนบุคคลคำนวณในอุปกรณ์ของคุณ
+              ค่านี้เป็นการประมาณจากข้อมูลที่กรอกและคำนวณบนอุปกรณ์ของคุณ
             </p>
           </details>
         </section>
@@ -131,6 +142,7 @@
           </form>
         </section>
       </div>
+      </div>
     </main>
     <main class="user" id="account" hidden>
       <section class="account-panel" aria-labelledby="account-title">
@@ -143,6 +155,7 @@
       </section>
     </main>
 
+    <script src="/supabase.js"></script>
     <script src="/geographiclib.js"></script>
     <script type="module" src="/app.js"></script>
     <script type="module" src="/account.js"></script>

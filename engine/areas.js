@@ -1,3 +1,4 @@
+import { provinceAt } from '../apps/shared/metro.js'
 import geographic from 'geographiclib-geodesic'
 import { estimate, convexHull, strictlyInsideHull } from './core.js'
 import { REGION, cellPoint } from '../apps/shared/areas.js'
@@ -52,7 +53,7 @@ export function calculateAreas(input) {
     source === 'simulation' ? [...input.targets, ...grid(source)] : grid(source)
   const hull = source === 'air4thai' ? convexHull(stations) : null
   const results = targets.map((point) =>
-    hull && !strictlyInsideHull(hull, point)
+    hull && (!provinceAt(point) || !strictlyInsideHull(hull, point))
       ? { point, status: 'unavailable' }
       : estimate(stations, point, hull),
   )
@@ -65,7 +66,7 @@ export function areaView({ source, observedAt, method, results, stations }) {
     observedAt,
     method,
     unit: 'µg/m³',
-    ...(source === 'air4thai' ? { stations: stations.map(s => ({
+    ...(source === 'air4thai' ? { stations: stations.filter(s => provinceAt(unproject(s))).map(s => ({
       id: s.id, name: s.name || s.id, ...unproject(s), pm25: s.pm25,
     })) } : {}),
     results: results.map(({ point, status, pm25 }) => {

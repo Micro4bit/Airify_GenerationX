@@ -1,131 +1,178 @@
+import { activeCodes, provinceAt } from '/metro.js'
+import { drawThailand, names } from '/thailand.js'
 import { validateAreas, selectedIndex, nearest } from '/areas.js'
 import { annualScenario } from '/dose.js'
-import { basemap, mapXY, hexPoints, REGION_BOUNDS, regionalLayer, stationLayer, selectionMarker } from '/basemap.js'
+import {
+  basemap,
+  mapXY,
+  regionalLayer,
+  stationLayer,
+  selectionMarker,
+} from '/basemap.js'
 const $ = (id) => document.getElementById(id)
-const form = $('inputs'),
-  place = $('place')
-const svg = 'http://www.w3.org/2000/svg'
-const base = basemap($('map'), $('map-tools'))
-const mapBounds = [-620,-620,11240,9240]
-let layerData, coverage
-$('map').addEventListener('click',event=>{
-  if (source!=='air4thai' || !data?.stations || stale || unavailable || !coverage) return
-  const row=coverage.pick($('map'),event)
-  if(row) choose(row.id)
-})
-let memberAssessment = false
-let scenarioConfirmed = false
-let data = null,
+const place = $('place'),
+  form = $('inputs'),
+  map = $('map')
+const base = basemap(map, $('map-tools'))
+const source = 'air4thai'
+let memberAssessment = false,
+  scenarioConfirmed = false
+let snapshot,
+  data,
+  province = null,
   chosen = null,
-  source = 'simulation',
-  stale = false,
-  unavailable = false
-const read = (path) =>
-  fetch(path, { credentials: 'omit', signal: AbortSignal.timeout(8000) })
+  coverage,
+  bounds
+let stale = false,
+  unavailable = true
+let deepLink = new URLSearchParams(location.hash.slice(1)).get('area')
 const time = (value) =>
   new Intl.DateTimeFormat('th-TH', {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone: 'Asia/Bangkok',
   }).format(new Date(value))
-function choose(id) {
-  if (source === 'air4thai' && id == null && data) {
-    const distance = (p) => Math.hypot(p.x - 5000, p.y - 4000)
-    id = data.results
-      .filter((p) => p.status === 'ok')
-      .sort((a, b) => distance(a) - distance(b))[0]?.id
+if (location.pathname === '/auth/callback') {
+  try {
+    deepLink = sessionStorage.getItem('airify:return-area')
+    sessionStorage.removeItem('airify:return-area')
+  } catch {
+    /* The national view remains available without storage. */
   }
-  place.selectedIndex = selectedIndex(data?.results || [], id)
-  chosen = id ?? (place.value || null)
+}
+function overview() {
+  const list = $('province-list')
+  list.replaceChildren()
+  for (const code of activeCodes) {
+    const rows =
+      snapshot?.groups.get(code)?.filter((r) => r.status === 'ok') || []
+    const button = document.createElement('button')
+    const value = document.createElement('strong')
+    button.type = 'button'
+    button.dataset.code = code
+    button.onclick = () => openProvince(code)
+    value.textContent =
+      rows.length && !stale
+        ? (rows.reduce((sum, r) => sum + r.pm25, 0) / rows.length).toFixed(1)
+        : '—'
+    button.append(names.get(code), value)
+    list.append(button)
+  }
+}
+function choose(id) {
+  if (!data) return
+  place.selectedIndex = selectedIndex(data.results, id)
+  chosen = place.value || null
   render()
 }
-function draw() {
-  const map = $('map')
-  map.replaceChildren()
-  $('station-reading').hidden=true
-  const geo = source === 'air4thai' && Boolean(globalThis.geodesic)
-  if (data?.stations && !geo) {
-    base.set(false,mapBounds)
-    $('low').textContent=$('high').textContent='—'
-    $('station-reading').hidden=false
-    $('station-reading').textContent='โหลดการฉายพิกัดไม่สำเร็จ กรุณาโหลดหน้าใหม่'
+function openProvince(code, id = null) {
+  if (code !== null && !activeCodes.includes(code)) return
+  province = code
+  $('national').hidden = !!code
+  $('regional').hidden = !code
+  $('province').value = code || ''
+  $('region').textContent = names.get(code) || ''
+  $('map-caption').textContent = 'ช่องสีเทายังไม่มีค่าประมาณ · ▲ สถานี Air4Thai'
+  $('locate').hidden = !snapshot || stale
+  place.replaceChildren()
+  data = coverage = chosen = null
+  unavailable = !snapshot
+  $('station-reading').textContent = ''
+  if (!code || !snapshot) {
+    render()
     return
   }
-  const regional = geo && Boolean(data?.stations)
-  const bounds = regional || (geo && !data) ? REGION_BOUNDS : mapBounds
-  base.set(geo,bounds)
-  if (!data || stale || unavailable) {
-    $('low').textContent = $('high').textContent = '—'
-    return
-  }
-  if (regional) {
-    if (layerData!==data) {coverage=regionalLayer(data.results);layerData=data}
-    map.append(coverage.group)
-    $('low').textContent=coverage.hasValues?coverage.min.toFixed(1):'—'
-    $('high').textContent=coverage.hasValues?coverage.max.toFixed(1)+' µg/m³':'—'
-    const selected=data.results[place.selectedIndex]
-    if (selected) map.append(selectionMarker(selected))
-    map.append(stationLayer(data.stations,desc=>{$('station-reading').textContent=desc}))
-    $('station-reading').hidden=false
-    base.set(geo,bounds)
-    return
-  }
-  const cells = data.results.filter(
-    (p) => p.id.startsWith('demo-') || p.id.startsWith('bkk-'),
+  const results = snapshot.groups.get(code)
+  const stations = snapshot.stations.filter((s) => s.code === code)
+  data = { results, stations }
+  $('station-reading').textContent = stations.length
+    ? stations.length + ' สถานี · เลือก ▲ เพื่อดูค่าที่วัดได้'
+    : 'ไม่มีสถานีที่รายงานค่าในจังหวัดนี้'
+  const points = results.map((row) => mapXY(row, true))
+  const xs = points.map((p) => p[0]),
+    ys = points.map((p) => p[1])
+  const left = Math.min(...xs),
+    top = Math.min(...ys)
+  bounds = [
+    left - 1600,
+    top - 1600,
+    Math.max(...xs) - left + 3200,
+    Math.max(...ys) - top + 3200,
+  ]
+  coverage = regionalLayer(results)
+  const byDistance = (r) => Math.hypot(r.x - 5000, r.y - 4000)
+  const first =
+    results
+      .filter((r) => r.status === 'ok')
+      .sort((a, b) => byDistance(a) - byDistance(b))[0] || results[0]
+  place.replaceChildren(
+    ...results.map(
+      (r) =>
+        new Option(r.name + (r.status === 'ok' ? '' : ' · ไม่มีข้อมูล'), r.id),
+    ),
   )
-  const values = cells.filter((r) => r.status === 'ok').map((r) => r.pm25)
-  const low = Math.min(...values),
-    high = Math.max(...values)
-  $('low').textContent = values.length ? low.toFixed(1) : '—'
-  $('high').textContent = values.length ? high.toFixed(1) + ' µg/m³' : '—'
-  for (const row of cells) {
-    const active = row.id === chosen
-    const cell = document.createElementNS(svg, 'polygon')
-    const points = hexPoints(row,geo,558)
-    cell.setAttribute('points', points.join(' '))
-    const ok = row.status === 'ok'
-    cell.setAttribute('fill', ok ? 'var(--primary)' : 'var(--line)')
-    if (ok)
-      cell.setAttribute(
-        'fill-opacity',
-        0.16 + (0.57 * (row.pm25 - low)) / (high - low || 1),
-      )
-    const title = document.createElementNS(svg, 'title')
-    title.textContent =
-      row.name + ' · ' + (ok ? row.pm25.toFixed(2) + ' µg/m³' : 'ไม่มีข้อมูล')
-    cell.append(title)
-    if (geo && !ok) cell.setAttribute('fill-opacity','0.55')
-    cell.setAttribute('stroke', 'white')
-    cell.setAttribute('stroke-width','18')
-    if (active) {
-      cell.setAttribute('stroke', 'var(--ink)')
-      cell.setAttribute('stroke-width', '75')
-    }
-    cell.addEventListener('click', () => choose(row.id))
-    map.append(cell)
+  choose(id ?? first?.id)
+}
+function draw() {
+  map.replaceChildren()
+  $('station-reading').hidden = true
+  $('low').textContent = $('high').textContent = '—'
+  const empty = !coverage || stale || unavailable
+  map.toggleAttribute('hidden', empty)
+  $('scale').hidden = empty || !coverage.hasValues
+  $('map-caption').hidden = empty
+  $('map-empty').hidden = !empty
+  $('map-empty').textContent = stale
+    ? 'ข้อมูลเกิน 2 ชั่วโมง รอข้อมูลรอบใหม่'
+    : 'ยังไม่มีข้อมูลสถานีและค่าประมาณจาก Air4Thai'
+  place.disabled = empty
+  if (empty) {
+    base.set(false, [0, 0, 400, 220])
+    return
   }
-  const r = data.results[place.selectedIndex]
-  if (r) {
-    const pin = document.createElementNS(svg, 'circle')
-    const [px,py] = mapXY(r,geo)
-    pin.setAttribute('cx', px)
-    pin.setAttribute('cy', py)
-    pin.setAttribute('pointer-events','none')
-    pin.setAttribute('r', '180')
-    pin.setAttribute('fill', 'var(--ink)')
-    pin.setAttribute('stroke', 'white')
-    pin.setAttribute('stroke-width', '76')
-    map.append(pin)
+  map.append(coverage.group)
+  const row = data.results[place.selectedIndex]
+  if (row) map.append(selectionMarker(row))
+  map.append(
+    stationLayer(data.stations, (label) => {
+      $('station-reading').textContent = label
+    }),
+  )
+  $('station-reading').hidden = false
+  base.set(true, bounds)
+  if (coverage.hasValues) {
+    $('low').textContent = coverage.min.toFixed(1)
+    $('high').textContent = coverage.max.toFixed(1) + ' µg/m³'
   }
 }
+map.addEventListener('click', (event) => {
+  if (!coverage || stale || unavailable) return
+  const row = coverage.pick(map, event)
+  if (row) choose(row.id)
+})
+drawThailand($('thailand'), openProvince)
+$('province').replaceChildren(
+  ...activeCodes.map((code) => new Option(names.get(code), code)),
+)
+$('province').onchange = () => openProvince($('province').value)
+$('back-country').onclick = () => openProvince(null)
+document.addEventListener('airify:open-area', (e) => {
+  const id = e.detail
+  const row = snapshot?.results.find((r) => r.id === id)
+  if (row) openProvince(row.code, id)
+})
 function render() {
   place.dataset.source = source
   document.dispatchEvent(new Event('airify:area-changed'))
   const r = data?.results[place.selectedIndex]
-  const ok = !stale && !unavailable && r?.status === 'ok'
+  const ok = Boolean(province) && !stale && !unavailable && r?.status === 'ok'
   $('coords').textContent =
     source === 'air4thai' && r
-      ? 'ศูนย์กลางช่อง · ' + r.lat.toFixed(4) + '° N, ' + r.lon.toFixed(4) + '° E'
+      ? 'ศูนย์กลางช่อง · ' +
+        r.lat.toFixed(4) +
+        '° N, ' +
+        r.lon.toFixed(4) +
+        '° E'
       : ''
   $('scenario').textContent = ''
   $('pm').textContent = ok ? r.pm25.toFixed(2) : '—'
@@ -142,7 +189,8 @@ function render() {
   form.querySelector('button').disabled = !ok || !memberAssessment
   draw()
   if (!memberAssessment || !ok || !scenarioConfirmed || !form.checkValidity()) {
-    if (memberAssessment && ok) $('scenario').textContent = 'ระบุข้อมูลการรับสัมผัสและกดคำนวณ ADD'
+    if (memberAssessment && ok)
+      $('scenario').textContent = 'ระบุข้อมูลการรับสัมผัสและกดคำนวณ ADD'
     return
   }
   const value = annualScenario(
@@ -195,164 +243,99 @@ document.addEventListener('airify:account-cleared', () => {
   $('edit').setAttribute('aria-expanded', 'false')
   render()
 })
+
 $('locate').onclick = () => {
-  if (!navigator.geolocation) {
-    $('summary').textContent = 'เลือกพื้นที่จากรายการได้เลย'
-    return
+  const current = snapshot
+  const fail = () => {
+    $('summary').textContent = 'รับตำแหน่งไม่ได้ กรุณาเลือกช่องเอง'
   }
-  const current = data
+  if (!navigator.geolocation) return fail()
   navigator.geolocation.getCurrentPosition(
     ({ coords }) => {
-      if (!current || current !== data) return
-      const row = nearest(current.results, coords.latitude, coords.longitude)
-      choose(row?.id ?? 'outside')
-      if (!row) $('summary').textContent = 'อยู่นอกพื้นที่นำร่อง กรุณาเลือกช่องเอง'
+      if (current !== snapshot || !current || stale) return
+      const code = provinceAt({ lat: coords.latitude, lon: coords.longitude })
+      const row =
+        code &&
+        nearest(current.groups.get(code), coords.latitude, coords.longitude)
+      if (row) openProvince(code, row.id)
+      else {
+        choose('outside')
+        $('summary').textContent = 'ตำแหน่งอยู่นอกพื้นที่ให้บริการ'
+      }
     },
-    () => {
-      $('summary').textContent = 'รับตำแหน่งไม่ได้ กรุณาเลือกจากรายการ'
-    },
+    fail,
     { timeout: 9000 },
   )
 }
-async function checkSource() {
-  try {
-    const res = await read('/api/v2/status')
-    if (!res.ok) return
-    const state = await res.json()
-    $('sources').hidden = !state.enabled && source === 'simulation'
-    $('live-status').textContent = state.observedAt
-      ? 'รอบ Air4Thai ' + time(state.observedAt)
-      : 'ยังไม่มีรอบ Air4Thai ที่ผ่านการตรวจ'
-    $('source-toggle').disabled = source === 'simulation' && !state.observedAt
-    return state
-  } catch {
-    /* The current snapshot remains usable without the source selector. */
-  }
-}
-let warmup
-function setSource(next) {
-  clearTimeout(warmup)
-  source = next
-  $('sources').hidden = false
-  $('source-toggle').disabled = false
-  $('live-status').hidden = source === 'air4thai'
-  $('region').textContent =
-    source === 'air4thai' ? 'กรุงเทพฯ และปริมณฑล' : 'แผนที่ความเข้มข้น'
-  $('source').textContent =
-    source === 'simulation' ? 'ข้อมูลจำลอง' : 'Air4Thai · ค่าประมาณ'
-  $('source-toggle').textContent =
-    source === 'simulation' ? 'ดูข้อมูล Air4Thai' : 'ดูข้อมูลจำลอง'
-  chosen = null
-  data = null
-  stale = false
-  unavailable = true
-  place.replaceChildren()
-  $('locate').hidden = true
-  $('map-caption').textContent =
-    source === 'simulation'
-      ? 'เลือกช่องสีเพื่อดูค่า PM2.5 ช่องสีเทายังไม่มีข้อมูลรองรับ'
-      : 'กรุงเทพฯ และ 5 จังหวัดปริมณฑล · ระยะศูนย์กลาง 1 กม. ช่องสีเทายังไม่มีข้อมูลรองรับ · ▲ สถานี Air4Thai (ค่าที่วัดได้)'
-  $('status').textContent = 'กำลังโหลด…'
-  render()
-}
-$('source-toggle').onclick = () => {
-  if ($('reload').disabled) return
-  setSource(source === 'simulation' ? 'air4thai' : 'simulation')
-  load()
-}
 function updateAge() {
-  const aged =
-    source === 'air4thai' &&
-    data &&
-    Date.now() - Date.parse(data.observedAt) > 7200000
-  if (aged && !stale) {
+  if (
+    snapshot &&
+    Date.now() - Date.parse(snapshot.observedAt) >= 7200000 &&
+    !stale
+  ) {
     stale = true
+    $('status').textContent = 'ข้อมูลเกิน 2 ชั่วโมง รอรอบใหม่จาก Air4Thai'
+    $('locate').hidden = true
+    overview()
     render()
   }
 }
-async function load(initial = false) {
+async function load() {
   if ($('reload').disabled) return
   $('reload').disabled = true
-  if (initial) {
-    const state = await checkSource()
-    const preference = new URLSearchParams(location.search).get('source')
-    if (
-      preference === 'air4thai' ||
-      ((state?.enabled || ['airify.micro4bit.com', 'airify-generationx.onrender.com'].includes(location.hostname)) && preference !== 'simulation')
-    )
-      setSource('air4thai')
-    else $('source').textContent = 'ข้อมูลจำลอง'
-    // Retain the requested ID through cold starts and never substitute another area.
-    chosen = new URLSearchParams(location.hash.slice(1)).get('area') || null
-  } else void checkSource()
   try {
-    const res = await read('/api/v2/areas?source=' + source)
-    if (!res.ok) {
-      if (res.status === 503 && initial && source === 'air4thai') {
-        $('status').textContent =
-          'กำลังรอข้อมูลจาก Air4Thai · จะตรวจอีกครั้งใน 15 วินาที'
-        warmup = setTimeout(() => load(), 15000)
-        return
-      }
-      throw Error()
-    }
+    const res = await fetch('/api/v2/areas?source=air4thai', {
+      credentials: 'omit',
+      signal: AbortSignal.timeout(15000),
+    })
+    if (!res.ok) throw Error()
     const next = validateAreas(await res.json())
+    const timestamp = Date.parse(next.observedAt)
     if (
       next.source !== source ||
-      (data && Date.parse(next.observedAt) < Date.parse(data.observedAt))
+      !next.stations ||
+      timestamp > Date.now() ||
+      !globalThis.geodesic ||
+      (snapshot && timestamp < Date.parse(snapshot.observedAt))
     )
       throw Error()
     $('status').textContent =
       'รอบข้อมูล ' + time(next.observedAt) + ' น. · เวลาไทย'
-    if (data?.observedAt === next.observedAt && Boolean(data.stations)===Boolean(next.stations) && !stale) return
-    data = next
-    $('station-reading').textContent=next.stations ? next.stations.length+' สถานี Air4Thai · กดสามเหลี่ยมเพื่อดูค่าที่วัดได้' : ''
-    if (source==='air4thai' && !next.stations) {
-      $('region').textContent='กรุงเทพฯ · พื้นที่เดิม'
-      $('map-caption').textContent='ข้อมูลรอบเดิม 10 × 8 กม. · รอข้อมูลจาก Grid ภูมิภาค'
-    } else if (source==='air4thai') {
-      $('region').textContent='กรุงเทพฯ และปริมณฑล'
-      $('map-caption').textContent='กรุงเทพฯ และ 5 จังหวัดปริมณฑล · ระยะศูนย์กลาง 1 กม. ช่องสีเทายังไม่มีข้อมูลรองรับ · ▲ สถานี Air4Thai (ค่าที่วัดได้)'
+    if (snapshot?.observedAt === next.observedAt && !stale) return
+    const groups = new Map(activeCodes.map((code) => [code, []]))
+    for (const row of next.results) {
+      row.code = provinceAt(row)
+      if (row.code) groups.get(row.code).push(row)
     }
-    unavailable = false
-    stale =
-      source === 'air4thai' &&
-      Date.now() - Date.parse(data.observedAt) > 7200000
-    place.replaceChildren(
-      ...data.results.map(
-        (r) =>
-          new Option(r.name + (r.status === 'ok' ? '' : ' · ไม่มีข้อมูล'), r.id),
-      ),
-    )
-    $('locate').hidden = source !== 'air4thai'
-    choose(chosen)
+    if (activeCodes.some((code) => !groups.get(code).length)) throw Error()
+    for (const station of next.stations) station.code = provinceAt(station)
+    snapshot = { ...next, groups, results: next.results.filter((r) => r.code) }
+    stale = false
+    updateAge()
+    overview()
+    const requested = snapshot.results.find((r) => r.id === deepLink)
+    if (deepLink && !requested)
+      $('status').textContent = 'ช่องนี้อยู่นอกพื้นที่ให้บริการ'
+    deepLink = null
+    openProvince(requested?.code ?? province, requested?.id ?? chosen)
   } catch {
-    unavailable = !data
-    $('status').textContent = data
-      ? 'อัปเดตไม่ได้ · รอบล่าสุด ' + time(data.observedAt)
-      : source === 'air4thai'
-        ? 'ยังไม่มีรอบ Air4Thai ที่พร้อมใช้ ลองอัปเดตอีกครั้ง'
-        : 'ยังโหลดข้อมูลไม่ได้'
+    $('status').textContent =
+      snapshot && !stale
+        ? 'อัปเดตไม่ได้ · รอบล่าสุด ' + time(snapshot.observedAt)
+        : 'ยังไม่มีรอบข้อมูล Air4Thai ที่พร้อมใช้'
     render()
   } finally {
     updateAge()
     $('reload').disabled = false
   }
 }
-load(true)
-function schedule() {
-  const hour = 3600000
-  const minute = (Date.now() % hour) / 60000
-  const delay =
-    ([6, 21, 41, 66].find((m) => m > minute) - minute) * 60000 +
-    Math.random() * 30000
-  setTimeout(() => {
-    if (!document.hidden) load()
-    schedule()
-  }, delay)
-}
-schedule()
+$('source').textContent = 'Air4Thai · PM2.5'
+overview()
+load()
 setInterval(updateAge, 30000)
+setInterval(() => {
+  if (!document.hidden) load()
+}, 300000)
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) load()
 })

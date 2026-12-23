@@ -13,6 +13,9 @@ import { engineView } from './services/engine-view.js'
 import { trialAccounts } from './services/trial.js'
 import { areaCache, acceptsGzip } from './services/area-cache.js'
 const SHARED_ASSETS = new Map([
+  ['/supabase.js', ['text/javascript; charset=utf-8',resolve('node_modules/@supabase/supabase-js/dist/umd/supabase.js')]],
+  ['/thailand.js', ['text/javascript; charset=utf-8',resolve('apps/shared/thailand.js')]],
+  ['/metro.js', ['text/javascript; charset=utf-8',resolve('apps/shared/metro.js')]],
   ['/basemap.js', ['text/javascript; charset=utf-8', resolve('apps/shared/basemap.js')]],
   ['/geographiclib.js', ['text/javascript; charset=utf-8', resolve('node_modules/geographiclib-geodesic/geographiclib-geodesic.min.js')]],
   ['/geographiclib-LICENSE.txt', ['text/plain; charset=utf-8', resolve('node_modules/geographiclib-geodesic/LICENSE.txt')]],
@@ -116,7 +119,7 @@ export function resolveServerAuthConfig(
 
   const rawMode = (cliMode || merged.AFGX_AUTH_MODE || '').trim().toLowerCase()
   const supabaseUrl = (merged.SUPABASE_URL || '').trim().replace(/\/+$/, '')
-  const supabaseAnonKey = (merged.SUPABASE_ANON_KEY || '').trim()
+  const supabaseAnonKey = (merged.SUPABASE_PUBLISHABLE_KEY || merged.SUPABASE_ANON_KEY || '').trim()
   const mailCaptureUrl = (merged.SUPABASE_MAIL_CAPTURE_URL || '').trim() || null
   const extraRedirects = (merged.AFGX_ALLOWED_REDIRECTS || '')
     .split(',')
@@ -515,10 +518,12 @@ export function endpoint(app, getSnapshot, options = {}) {
           hostname: options.hostname,
         })
       : null
-  if (app === 'core' && auth.mode === 'trial')
-    throw Error('Public trial cannot serve Core')
-  const viewer = trial
+  if ((app === 'core' || options.production) && auth.mode === 'trial')
+    throw Error('Public trial cannot serve Core or production')
+  const production = options.production === true && app === 'user'
+  const viewer = production || trial
     ? engineView({
+        allowSample: !production,
         key: options.viewKey,
         secure: options.secure,
         hostname: options.hostname,
@@ -540,16 +545,31 @@ export function endpoint(app, getSnapshot, options = {}) {
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Referrer-Policy', pathname === '/' || pathname === '/health' || pathname === '/engine/' ? 'strict-origin-when-cross-origin' : 'no-referrer')
 
+    if (production) {
+      const origin = auth.configured ? new URL(auth.supabaseUrl).origin : ''
+      res.setHeader('Content-Security-Policy',
+        "default-src 'self'; connect-src 'self' " + origin + "; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+      if (pathname === '/engine/sample' || pathname === '/trial.js' || pathname.startsWith('/api/trial/') ||
+          pathname === '/api/v1/snapshot' || (pathname === '/api/v2/areas' && url.searchParams.get('source') !== 'air4thai'))
+        return res.writeHead(404).end()
+      if (pathname === '/engine' || pathname.startsWith('/engine/'))
+        return viewer(req, res, pathname)
+    }
     if (trial) {
       res.setHeader('X-Robots-Tag', 'noindex, nofollow')
       res.setHeader(
         'Content-Security-Policy',
-        "default-src 'self'; img-src 'self' https://tile.openstreetmap.org; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+        "default-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
       )
       if (pathname === '/engine' || pathname.startsWith('/engine/'))
         return viewer(req, res, pathname)
       if (pathname.startsWith('/api/trial/'))
         return trial(req, res, pathname.slice('/api/trial/'.length))
+    }
+    if (production && pathname === '/healthz') {
+      const stamp=Date.parse(options.areas?.state()?.observedAt)
+      const age=Date.now()-stamp
+      return sendJson(res,200,{ok:true,version:'0.8.0',snapshotReady:age>=0 && age<7200000,authConfigured:auth.configured})
     }
     if (app === 'user' && pathname === '/healthz')
       return sendJson(res, getSnapshot() ? 200 : 503, {
@@ -588,6 +608,12 @@ export function endpoint(app, getSnapshot, options = {}) {
     }
 
     if (app === 'user' && pathname === '/api/v1/auth/config') {
+      if (production) return sendJson(res, 200, {
+        mode: 'supabase',
+        configured: auth.configured,
+        supabaseUrl: auth.configured ? auth.supabaseUrl : null,
+        supabaseAnonKey: auth.configured ? auth.supabaseAnonKey : null,
+      })
       return sendJson(res, 200, {
         mode: auth.mode,
         configured: auth.configured,
@@ -718,24 +744,29 @@ if (
   process.argv[1] &&
   pathToFileURL(process.argv[1]).href === import.meta.url
 ) {
-  const pilot = process.argv.includes('--pilot')
-  const auth = pilot
-    ? { mode: 'trial', configured: false }
-    : resolveServerAuthConfig(process.env, {
-        envFile: '.env',
-        argv: process.argv.slice(2),
-      })
-  if (
-    auth.mode === 'invalid' ||
-    (auth.mode === 'supabase' && !auth.configured)
-  ) {
-    console.error(
-      'Auth configuration incomplete. Missing or invalid:',
-      auth.missing.join(', '),
-    )
+  const production = process.env.RENDER === 'true' || !process.argv.slice(2).some(arg=>['--demo','--auth','--supabase','--mode=demo','--mode=supabase'].includes(arg))
+  const auth=resolveServerAuthConfig(process.env,{
+    envFile:'.env',argv:production?['--supabase']:process.argv.slice(2),
+  })
+  if (production) {
+    const hosted=process.env.RENDER==='true'
+    const port=Number(process.env.PORT||4200)
+    const areas=areaCache(encode)
+    if (process.env.AFGX_AIR4THAI!=='0') areas.start()
+    if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(auth.supabaseUrl||'') ||
+       !/^sb_publishable_[A-Za-z0-9_-]+$/.test(auth.supabaseAnonKey||'')) {
+      auth.configured=false
+      console.warn('Supabase public configuration missing. Accounts are disabled.')
+    }
+    endpoint('user',()=>null,{
+      production:true,auth,areas,secure:hosted,viewKey:process.env.AFGX_CORE_VIEW_KEY,
+      hostname:hosted?process.env.RENDER_EXTERNAL_HOSTNAME:null,
+    }).listen(port,hosted?'0.0.0.0':'127.0.0.1',()=>console.log('Airify on port',port))
+  } else {
+  if (!auth.configured && auth.mode!=='demo') {
+    console.error('Auth configuration incomplete')
     process.exit(1)
   }
-
   const file = 'data/snapshot.json'
   if (!existsSync(file))
     publish(JSON.parse(readFileSync('fixtures/hour.json', 'utf8')))
@@ -761,19 +792,6 @@ if (
   }
   refresh()
   watchFile(file, { interval: 1000 }, refresh)
-  if (pilot) {
-    const port = Number(process.env.PORT || 4200)
-    const hosted = process.env.RENDER === 'true'
-    endpoint('user', () => current, {
-      auth,
-      secure: hosted,
-      viewKey: process.env.AFGX_CORE_VIEW_KEY,
-      hostname: hosted ? process.env.RENDER_EXTERNAL_HOSTNAME : null,
-      areas,
-    }).listen(port, hosted ? '0.0.0.0' : '127.0.0.1', () =>
-      console.log('Airify public pilot on port', port),
-    )
-  } else
     for (const [app, port] of [
       ['core', 4100],
       ['user', 4200],
@@ -785,4 +803,5 @@ if (
           console.log(app, 'http://127.0.0.1:' + port, `(mode=${auth.mode})`),
       )
     }
+}
 }

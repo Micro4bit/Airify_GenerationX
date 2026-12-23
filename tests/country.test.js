@@ -107,13 +107,15 @@ test('production without Supabase or an Air4Thai batch never serves temporary ac
     '/engine/',
     '/app.js',
     '/account.js',
+    '/horizon.js',
+    '/horizon.css',
     '/engine/app.js',
   ]) {
     const response = await get(path)
     assert.equal(response.status, 200)
     assert.doesNotMatch(
       await response.text(),
-      /ทดลอง|openstreetmap|sb_secret_rejected/i,
+      /ทดลอง|บัญชีตัวอย่าง|เมนูทดสอบ|ต้นแบบ|sb_secret_rejected/i,
     )
   }
 })

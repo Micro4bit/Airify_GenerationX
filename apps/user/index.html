@@ -3,14 +3,27 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="referrer" content="no-referrer" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>แผนที่คุณภาพอากาศ · Airify</title>
+    <link rel="stylesheet" href="/leaflet.css" />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/account.css" />
+    <link rel="stylesheet" href="/horizon.css" />
   </head>
   <body>
     <header class="user">
-      <a class="brand" href="/">Airify</a>
+      <a class="brand" href="/"
+        ><svg
+          viewBox="0 0 44 38"
+          fill="none"
+          stroke-linecap="round"
+          stroke-width="5"
+        >
+          <path stroke="#1E92FF" d="M4 29L17 7Q21 1 25 7L39 30" />
+          <path stroke="#EF8A6C" d="M15 30Q22 17 29 30" />
+          <path stroke="#B8DCFE" d="M21 20L25 14" /></svg
+        >Airify</a
+      >
       <nav class="user-nav" aria-label="เมนูหลัก">
         <span class="badge" id="source">กำลังตรวจสอบ</span>
         <a id="health-link" href="/health" hidden>การรับสัมผัสของฉัน</a>
@@ -25,123 +38,174 @@
         <p class="meta" id="status" role="status">กำลังโหลดข้อมูล…</p>
         <button id="reload">อัปเดตข้อมูล</button>
       </div>
-      <div id="national">
+      <div id="national" hidden>
         <div class="country-map">
           <svg id="thailand" role="group" aria-label="ประเทศไทย 77 จังหวัด"></svg>
-          <div class="country-key"><span>เปิดบริการ</span><span>ยังไม่เปิดบริการ</span></div>
+          <div class="country-key">
+            <span>เปิดบริการ</span><span>ยังไม่เปิดบริการ</span>
+          </div>
         </div>
         <aside>
+          <button id="back-map" class="link-action">← กลับไปแผนที่</button>
           <h2>กรุงเทพฯ และปริมณฑล</h2>
           <p class="meta">เลือกจังหวัดเพื่อดูช่อง 1 กม. และสถานีตรวจวัด</p>
           <div id="province-list"></div>
           <p class="meta">PM2.5 เฉลี่ยจากช่องที่มีค่าประมาณในจังหวัด หน่วย µg/m³</p>
         </aside>
       </div>
-      <div id="regional" hidden>
-        <button type="button" id="back-country" class="link-action">← ประเทศไทย</button>
-        <label>จังหวัด<select id="province"></select></label>
-      <div class="grid">
-        <section class="map">
-          <div class="row">
-            <h2 id="region">แผนที่ความเข้มข้น</h2>
-            <span class="badge">1 กม.</span>
-          </div>
-          <div class="map-tools" id="map-tools" hidden>
-          <button type="button" data-map-in aria-label="ซูมเข้า">+</button><button type="button" data-map-out aria-label="ซูมออก">−</button><button type="button" data-map-reset>จัดภาพให้พอดี</button>
-          <span data-map-status role="status"></span>
-        </div>
-          <p id="station-reading" class="meta" role="status" hidden></p>
-          <svg
-            id="map"
-            viewBox="-620 -620 11240 9240"
-            aria-label="แผนที่แบบช่องหกเหลี่ยม เลือกพื้นที่ได้จากรายการตำแหน่ง"
-          ></svg>
-          <p id="map-empty" class="meta" hidden></p>
-          <div class="scale" id="scale">
-            <span id="low"></span
-            ><span class="steps" aria-hidden="true"
-              ><i></i><i></i><i></i><i></i><i></i></span
-            ><span id="high"></span>
-          </div>
-          <p class="meta note" id="map-caption">
-            เลือกช่องสีเพื่อดูค่า PM2.5 ช่องสีเทายังไม่มีข้อมูลรองรับ
-          </p>
-        </section>
-        <section class="tinted">
-          <label>ตำแหน่งประเมิน<select id="place" required></select></label>
-          <p class="meta" id="coords"></p>
-          <button type="button" id="locate" class="link-action" hidden>
-            เลือกช่องใกล้ตำแหน่งของฉัน
+      <div id="regional">
+        <div class="toolbar">
+          <button type="button" id="back-country" class="link-action">
+            ← ประเทศไทย
           </button>
-          <div id="favorites" hidden>
-            <button type="button" class="link-action" id="save-area"></button>
-            <button type="button" class="link-action" id="open-area"></button>
-            <p class="meta" id="saved-notice" role="status"></p>
-          </div>
-          <p class="meta" id="summary" role="status"></p>
-          <div class="readings">
-            <div>
-              <div class="meta">ความเข้มข้น PM2.5</div>
-              <output id="pm">—</output><span>µg/m³</span>
-            </div>
-            <div id="member-reading" hidden>
-              <div class="meta">รับสัมผัสเฉลี่ย (ADD)</div>
-              <output id="result" aria-live="polite">—</output
-              ><span>µg/kg/day</span>
-            </div>
-          </div>
-          <div id="guest-action">
-            <p>ประเมินการรับสัมผัสฝุ่นตามกิจกรรมและข้อมูลของคุณ</p>
-            <a class="primary-action" href="/health" id="assessment-link">ประเมินการรับสัมผัสของฉัน</a>
-          </div>
-          <p class="note" id="scenario" hidden></p>
-          <details id="member-method" hidden>
-            <summary>ค่านี้คำนวณอย่างไร</summary>
-            <p class="meta note">
-              ใช้ค่า PM2.5 ประมาณจาก 3 สถานี
-              และสมมติว่ารับสัมผัสในช่วงเวลาที่กำหนดซ้ำทุกวันเป็นเวลา 365 วัน
-              ค่านี้เป็นการประมาณจากข้อมูลที่กรอกและคำนวณบนอุปกรณ์ของคุณ
+          <button id="guide" class="link-action" type="button">วิธีใช้งาน</button>
+          <dialog id="instructions" aria-labelledby="guide-title">
+            <h2 id="guide-title">อ่านแผนที่ Airify</h2>
+            <p>
+              เลือกจังหวัดหรือกดตำแหน่งของฉัน แล้วแตะช่องหกเหลี่ยมเพื่อดูค่า PM2.5 โดยประมาณ
+              ศูนย์กลางช่องห่างกัน 1 กม.
             </p>
-          </details>
-        </section>
-        <section class="parameters" id="member-parameters" hidden>
-          <button id="edit" aria-controls="inputs" aria-expanded="false">
-            ปรับน้ำหนักและเวลา
-          </button>
-          <form id="inputs">
-            <h2>ข้อมูลการรับสัมผัส</h2>
-            <label
-              >น้ำหนักตัว (กก.)<input
-                type="number"
-                id="kg"
-                placeholder="เช่น 70"
-                min="0.1"
-                step="any"
+            <p>
+              สีน้ำเงินเข้มขึ้นตามค่าฝุ่นในจังหวัดที่เลือก สีเทาหมายถึงข้อมูลไม่พอ แตะ ▲
+              เพื่อดูค่าที่สถานีวัดได้
+            </p>
+            <p>
+              เลือกประเทศไทยเพื่อดูภาพรวม 77 จังหวัด
+              หรือเข้าสู่ระบบเพื่อประเมินการรับสัมผัสฝุ่นของคุณ
+            </p>
+            <form method="dialog"><button>ปิด</button></form>
+          </dialog>
+          <label>จังหวัด<select id="province"></select></label>
+        </div>
+        <div class="grid">
+          <section class="map">
+            <div class="row">
+              <h2 id="region">แผนที่ความเข้มข้น</h2>
+              <span class="badge">1 กม.</span>
+            </div>
+            <div class="map-tools" id="map-tools">
+              <button type="button" data-map-in aria-label="ซูมเข้า">+</button
+              ><button type="button" data-map-out aria-label="ซูมออก">−</button
+              ><button type="button" data-map-reset>จัดภาพให้พอดี</button>
+              <button id="cells" aria-pressed="true">พื้นที่ PM2.5</button>
+              <button id="stations" aria-pressed="true">▲ สถานี</button>
+            </div>
+            <p id="station-reading" class="meta" role="status" hidden></p>
+            <div
+              id="map"
+              role="region"
+              aria-label="แผนที่พื้นที่ประเมินและสถานี Air4Thai"
+            ></div>
+            <p id="tile-status" class="meta" role="status"></p>
+            <p id="map-empty" class="meta" hidden></p>
+            <div class="scale" id="scale">
+              <span id="low"></span
+              ><span class="steps" aria-hidden="true"
+                ><i></i><i></i><i></i><i></i><i></i></span
+              ><span id="high"></span>
+            </div>
+            <p class="meta note" id="map-caption">
+              เลือกช่องสีเพื่อดูค่า PM2.5 ช่องสีเทายังไม่มีข้อมูลรองรับ
+            </p>
+          </section>
+          <section class="tinted">
+            <div class="readings">
+              <div>
+                <div class="meta">ความเข้มข้น PM2.5</div>
+                <output id="pm">—</output><span>µg/m³</span>
+              </div>
+              <div id="member-reading" hidden>
+                <div class="meta">รับสัมผัสเฉลี่ย (ADD)</div>
+                <output id="result" aria-live="polite">—</output
+                ><span>µg/kg/day</span>
+              </div>
+            </div>
+
+            <form id="area-search" role="search">
+              <input
+                type="search"
+                id="query"
+                placeholder="ค้นหาจังหวัดหรือรหัสช่อง"
+                aria-label="ค้นหาจังหวัดหรือรหัสช่อง"
                 required
-            /></label>
-            <label
-              >เวลาที่อยู่ในพื้นที่ต่อวัน (ชั่วโมง)<input
-                type="number"
-                id="hours"
-                placeholder="เช่น 1"
-                min="0.01"
-                max="24"
-                step="any"
-                required
-            /></label>
-            <label
-              >อัตราการหายใจ (ม³/ชั่วโมง)<input
-                type="number"
-                id="rate"
-                placeholder="เช่น 0.5"
-                min="0.01"
-                step="any"
-                required
-            /></label>
-            <button disabled>คำนวณ ADD</button>
-          </form>
-        </section>
-      </div>
+                maxlength="70"
+              />
+              <button>ค้นหา</button>
+            </form>
+            <p class="meta" role="status" id="search-feedback"></p>
+            <label>ตำแหน่งประเมิน<select id="place" required></select></label>
+            <p class="meta" id="coords"></p>
+            <button type="button" id="locate" class="link-action" hidden>
+              เลือกช่องใกล้ตำแหน่งของฉัน
+            </button>
+            <div id="favorites" hidden>
+              <button type="button" class="link-action" id="save-area"></button>
+              <button type="button" class="link-action" id="open-area"></button>
+              <p class="meta" id="saved-notice" role="status"></p>
+            </div>
+            <p class="meta" id="summary" role="status"></p>
+            <div id="guest-action">
+              <p>ประเมินการรับสัมผัสฝุ่นตามกิจกรรมและข้อมูลของคุณ</p>
+              <a class="primary-action" href="/health" id="assessment-link"
+                >ประเมินการรับสัมผัสของฉัน</a
+              >
+            </div>
+            <p class="note" id="scenario" hidden></p>
+            <details id="member-method" hidden>
+              <summary>ค่านี้คำนวณอย่างไร</summary>
+              <p class="meta note">
+                ใช้ค่า PM2.5 ประมาณจาก 3 สถานี
+                และสมมติว่ารับสัมผัสในช่วงเวลาที่กำหนดซ้ำทุกวันเป็นเวลา 365 วัน
+                ค่านี้เป็นการประมาณจากข้อมูลที่กรอกและคำนวณบนอุปกรณ์ของคุณ
+              </p>
+            </details>
+            <section class="parameters" id="member-parameters" hidden>
+              <button id="edit" aria-controls="inputs" aria-expanded="false">
+                ปรับน้ำหนักและเวลา
+              </button>
+              <form id="inputs">
+                <h2>ข้อมูลการรับสัมผัส</h2>
+                <label
+                  >น้ำหนักตัว (กก.)<input
+                    type="number"
+                    id="kg"
+                    placeholder="เช่น 70"
+                    min="0.1"
+                    step="any"
+                    required
+                /></label>
+                <label
+                  >เวลาที่อยู่ในพื้นที่ต่อวัน (ชั่วโมง)<input
+                    type="number"
+                    id="hours"
+                    placeholder="เช่น 1"
+                    min="0.01"
+                    max="24"
+                    step="any"
+                    required
+                /></label>
+                <label
+                  >อัตราการหายใจ (ม³/ชั่วโมง)<input
+                    type="number"
+                    id="rate"
+                    placeholder="เช่น 0.5"
+                    min="0.01"
+                    step="any"
+                    required
+                /></label>
+                <button disabled>คำนวณ ADD</button>
+              </form>
+              <button type="button" id="save-result" disabled>
+                เก็บผลในหน้านี้
+              </button>
+              <details>
+                <summary>ประวัติการประเมิน</summary>
+                <p class="meta">ประวัติจะหายเมื่อโหลดหน้าใหม่หรือออกจากระบบ</p>
+                <ol id="history"></ol>
+              </details>
+            </section>
+          </section>
+        </div>
       </div>
     </main>
     <main class="user" id="account" hidden>
@@ -156,6 +220,7 @@
     </main>
 
     <script src="/supabase.js"></script>
+    <script src="/leaflet.js"></script>
     <script src="/geographiclib.js"></script>
     <script type="module" src="/app.js"></script>
     <script type="module" src="/account.js"></script>

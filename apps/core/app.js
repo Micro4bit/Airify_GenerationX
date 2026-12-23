@@ -212,10 +212,10 @@ $('exit').onclick = async () => {
 }
 $('switch').onclick = () => {
   if (loading || closed || (viewer && Date.now() >= expiresAt)) return
-  live = !live
+  live = viewer || !live
   clear()
   $('label').textContent = live ? 'Air4Thai · ค่าประมาณ' : 'ข้อมูลจำลอง'
-  $('switch').textContent = live ? 'กลับไปข้อมูลจำลอง' : 'ดูข้อมูล Air4Thai'
+  if (!viewer) $('switch').textContent = live ? 'กลับไปข้อมูลจำลอง' : 'ดูข้อมูล Air4Thai'
   load()
 }
 function showSession(until) {

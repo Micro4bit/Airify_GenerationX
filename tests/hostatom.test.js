@@ -25,7 +25,7 @@ test('HostAtom builds an isolated web root, source files and demo snapshots stay
       '.htaccess',
       'account.css',
       'account.js',
-      'app.js',
+      'app.js', 'horizon.js', 'horizon.css', 'leaflet.js', 'leaflet.css', 'leaflet-LICENSE.txt',
       'areas.js',
       'basemap.js',
       'geographiclib.js',
@@ -42,7 +42,7 @@ test('HostAtom builds an isolated web root, source files and demo snapshots stay
     ].sort(),
   )
   assert.ok(!readdirSync(out).some(name=>name.startsWith('demo-')))
-  assert.doesNotMatch(readFileSync(join(out,'web.html'),'utf8'),/ทดลอง|openstreetmap/i)
+  assert.doesNotMatch(readFileSync(join(out,'web.html'),'utf8'),/ทดลอง|บัญชีตัวอย่าง|เมนูทดสอบ|ต้นแบบ/i)
   assert.throws(() => packageSite(out))
   assert.ok(!readdirSync(out).includes('state'))
 })

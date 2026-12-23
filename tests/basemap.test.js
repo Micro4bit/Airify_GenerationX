@@ -13,3 +13,11 @@ test('station and cell projections agree on the hex grid',()=>{
   assert.equal(hexPoints(point,true).length,6)
   assert.deepEqual(mapXY(point,false),[6000,3000])
 })
+
+import { mapLatLng } from '../apps/shared/basemap.js'
+test('Leaflet bounds invert the same Mercator projection used for the engine overlay', () => {
+  for (const point of [[13.7563,100.5018],[14.1,100.65],[13.52,99.98]]) {
+    const result = mapLatLng(...geoXY(...point))
+    assert.ok(result.every((n,i)=>Math.abs(n-point[i]) < 1e-9))
+  }
+})

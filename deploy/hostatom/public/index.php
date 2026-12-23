@@ -15,7 +15,7 @@ $publicKey = trim((string)getenv('SUPABASE_PUBLISHABLE_KEY'));
 $readyAuth = preg_match('~^https://[a-z0-9-]+\.supabase\.co$~D',$authUrl) === 1
     && preg_match('/^sb_publishable_[a-zA-Z0-9_-]+$/D',$publicKey) === 1;
 $connect = $readyAuth ? $authUrl : '';
-header("Content-Security-Policy: default-src 'self'; connect-src 'self' $connect; style-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+header("Content-Security-Policy: default-src 'self'; img-src 'self' https://tile.openstreetmap.org; connect-src 'self' $connect; style-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
 header('Content-Type: application/json; charset=utf-8');
 header('Permissions-Policy: geolocation=(self)');
 

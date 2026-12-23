@@ -20,12 +20,15 @@ export function packageSite(folder) {
     'public/service-worker.js',
   ])
     copy('deploy/hostatom/' + file, file)
+  for (const file of ['leaflet.js', 'leaflet.css'])
+    copy('node_modules/leaflet/dist/' + file, 'public/' + file)
+  copy('node_modules/leaflet/LICENSE', 'public/leaflet-LICENSE.txt')
   copy('apps/user/index.html', 'web.html')
   copy('node_modules/@supabase/supabase-js/dist/umd/supabase.js','public/supabase.js')
   copy('node_modules/@supabase/supabase-js/LICENSE','public/supabase-LICENSE.txt')
   copy('node_modules/geographiclib-geodesic/geographiclib-geodesic.min.js','public/geographiclib.js')
   copy('node_modules/geographiclib-geodesic/LICENSE.txt','public/geographiclib-LICENSE.txt')
-  for (const file of ['app.js', 'account.js', 'account.css'])
+  for (const file of ['app.js', 'account.js', 'account.css', 'horizon.css', 'horizon.js'])
     copy('apps/user/' + file, 'public/' + file)
   for (const file of [
     'areas.js',
@@ -46,7 +49,7 @@ if (
   process.argv[1] &&
   pathToFileURL(process.argv[1]).href === import.meta.url
 ) {
-  const out = process.argv[2] || 'dist/airify-gx-08'
+  const out = process.argv[2] || 'dist/airify-gx-09'
   packageSite(out)
   console.log('HostAtom package created in', out)
 }

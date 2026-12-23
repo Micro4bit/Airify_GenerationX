@@ -160,3 +160,9 @@ export function stationLayer(stations, onSelect, roles = new Map()) {
   }
   return layer
 }
+
+// Inverse of geoXY for aligning the existing engine SVG with Leaflet's Web Mercator tiles.
+export function mapLatLng(x, y) {
+  const lat = (2 * Math.atan(Math.exp(-(y - 4000 + origin[1]) / (R * C))) - Math.PI / 2) / rad
+  return [lat, (x - 5000 + origin[0]) / (R * C * rad)]
+}

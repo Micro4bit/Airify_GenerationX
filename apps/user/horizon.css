@@ -1,0 +1,373 @@
+:root {
+  --primary: #1e92ff;
+  --pressed: #0759af;
+  --soft: #c9def4;
+  --ink: #12243e;
+  --wash: #edf6ff;
+  --line: #e3eaf1;
+  --focus: #1e92ff99;
+  font:
+    15px/1.5 Arial,
+    'Noto Sans Thai',
+    sans-serif;
+}
+body {
+  background: #edf3fa;
+}
+[hidden] {
+  display: none !important;
+}
+header.user,
+#assessment {
+  max-width: none;
+  background: white;
+}
+header.user {
+  padding: 0 3%;
+}
+.user .brand {
+  font: bold 29px Arial;
+  letter-spacing: -1.6px;
+  gap: 7px;
+}
+.user-nav a {
+  text-decoration: none;
+  font-weight: 600;
+}
+.user-nav .nav-primary,
+.primary-action,
+button {
+  background: #112944;
+  color: white;
+  border-radius: 13px;
+}
+button,
+select,
+input {
+  border-radius: 12px;
+}
+#assessment {
+  padding: 0;
+}
+#page-heading {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  margin: 0;
+}
+.freshness,
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 3%;
+  background: white;
+}
+.freshness {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+#reload {
+  width: auto;
+  background: transparent;
+  color: var(--pressed);
+  font-size: 14px;
+  padding: 0 4px;
+  flex: none;
+}
+.toolbar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0;
+}
+#province {
+  min-height: 38px;
+  margin: 6px 0 6px 8px;
+}
+#assessment .grid {
+  grid-template-columns: clamp(365px, 31vw, 485px) minmax(0, 1fr);
+  gap: 0;
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+#assessment section {
+  background: white;
+  border: 0;
+  padding: 0;
+}
+#assessment .tinted {
+  grid-area: 1/1;
+  padding: 22px;
+  max-height: calc(100dvh - 178px);
+  overflow: auto;
+}
+#assessment .map {
+  grid-area: 1/2;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 0;
+  background: #e7eef3;
+}
+#map {
+  margin: 0;
+  height: max(520px, calc(100dvh - 178px));
+  background: #e7eef3;
+  z-index: 0;
+}
+#map svg {
+  max-height: none;
+  pointer-events: none;
+}
+#map [data-station-id] {
+  pointer-events: all;
+  cursor: pointer;
+}
+#map [data-station-id]:focus path {
+  stroke: var(--ink);
+}
+.map .row,
+.map-tools,
+.scale,
+#station-reading,
+#map-caption,
+#map-empty,
+#tile-status:not(:empty) {
+  position: absolute;
+  z-index: 1;
+  background: white;
+  box-shadow: 0 3px 14px #1129441a;
+  border-radius: 14px;
+  left: 16px;
+  padding: 8px 12px;
+  margin: 0;
+  max-width: calc(100% - 32px);
+}
+.map .row {
+  top: 16px;
+}
+.map .row h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+.map-tools {
+  top: 76px;
+  padding: 4px;
+  gap: 2px;
+}
+.map-tools button {
+  border: none;
+  padding: 5px 9px;
+}
+.map-tools [aria-pressed='true'] {
+  background: #edf6ff;
+  color: #0759af;
+}
+#map-empty,
+#station-reading {
+  bottom: 96px;
+}
+#map-caption {
+  display: none;
+}
+#tile-status:not(:empty) {
+  bottom: 156px;
+}
+.scale {
+  width: 330px;
+  bottom: 36px;
+}
+.readings {
+  min-height: 194px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 20px;
+  margin-bottom: 20px;
+  border-radius: 23px;
+  background:
+    linear-gradient(162deg, #f7faff 0%, #ffffffbd 35%, #fff0 90%),
+    linear-gradient(90deg, #d9d9d9, #ef8a6c 37%, #1e92ff 67%, #b8dcfe);
+}
+.readings .meta,
+.readings span {
+  color: var(--ink);
+}
+.readings output {
+  font-size: clamp(34px, 3.5vw, 54px);
+  font-weight: 600;
+  letter-spacing: -1px;
+  display: block;
+}
+.readings:after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 30%;
+  z-index: -1;
+  background: #fff7;
+  clip-path: polygon(
+    0 60%,
+    8% 60%,
+    8% 35%,
+    14% 35%,
+    14% 69%,
+    22% 69%,
+    22% 52%,
+    30% 52%,
+    30% 76%,
+    42% 76%,
+    42% 40%,
+    48% 40%,
+    48% 55%,
+    52% 55%,
+    52% 25%,
+    58% 25%,
+    58% 70%,
+    70% 70%,
+    70% 38%,
+    77% 38%,
+    77% 64%,
+    81% 64%,
+    81% 18%,
+    89% 18%,
+    89% 51%,
+    100% 51%,
+    100% 100%,
+    0 100%
+  );
+}
+#guest-action,
+.parameters,
+#save-result,
+details {
+  margin-top: 14px;
+}
+#guest-action a {
+  display: block;
+  text-align: center;
+  padding: 13px;
+  margin-top: 12px;
+  background: var(--ink);
+  color: white;
+  text-decoration: none;
+  border-radius: 14px;
+}
+#national {
+  padding: 20px;
+  margin: 0 auto;
+}
+.account-panel {
+  background: white;
+  border-radius: 22px;
+}
+@media (max-width: 850px) {
+  #assessment .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #assessment .map {
+    grid-area: 1/1;
+  }
+  #assessment .tinted {
+    grid-area: 2/1;
+    max-height: none;
+    padding: 16px;
+  }
+  #map {
+    height: clamp(390px, 52dvh, 620px);
+  }
+  .map-tools button {
+    font-size: 12px;
+    padding: 4px 6px;
+  }
+  #station-reading {
+    font-size: 12px;
+  }
+  .readings {
+    min-height: 154px;
+  }
+  .toolbar label {
+    font-size: 0;
+  }
+  #province {
+    font-size: 14px;
+    width: 145px;
+  }
+  .user-nav {
+    flex-wrap: wrap;
+  }
+  .user .brand {
+    font-size: 23px;
+  }
+}
+#area-search {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+#area-search input {
+  margin: 0;
+  min-width: 0;
+}
+#area-search button {
+  width: auto;
+  padding: 0 14px;
+}
+#map-empty {
+  padding: 10px;
+}
+#assessment h1#page-heading {
+  margin: 0;
+}
+#map svg {
+  overflow: visible;
+}
+#map .leaflet-control-attribution {
+  font-size: 11px;
+}
+#member-parameters button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.user .brand:before {
+  display: none;
+}
+.brand svg {
+  width: 38px;
+}
+#guide {
+  margin-right: auto;
+}
+#instructions {
+  border: 0;
+  border-radius: 20px;
+  color: var(--ink);
+  width: min(92%, 430px);
+  padding: 24px;
+}
+#instructions p {
+  margin-bottom: 16px;
+}
+#instructions::backdrop {
+  background: #12243e66;
+}
+@media (max-width: 520px) {
+  .toolbar {
+    gap: 0;
+  }
+  .toolbar button {
+    font-size: 13px;
+    margin-right: 6px;
+  }
+  #province {
+    width: 115px;
+    margin-left: 0;
+    padding: 0 4px;
+  }
+  .brand svg {
+    width: 28px;
+  }
+}

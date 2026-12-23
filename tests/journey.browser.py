@@ -49,6 +49,7 @@ endpoint('user',()=>null,{production:true,auth:{mode:'supabase',configured:true,
   expect(page.locator('#thailand [data-province]')).to_have_count(77)
   expect(page.locator('#thailand [aria-disabled=true]')).to_have_count(71)
   expect(page.locator('#thailand [aria-disabled=false]')).to_have_count(6)
+  page.click('#back-country')
   page.locator('[data-province="50"]').dispatch_event("click")
   expect(page.locator('#national')).to_be_visible()
   expect(page.locator('#status')).to_contain_text('รอบข้อมูล')
@@ -64,7 +65,25 @@ endpoint('user',()=>null,{production:true,auth:{mode:'supabase',configured:true,
   page.locator('#map [data-station-id="S01"]').focus()
   page.keyboard.press('Enter')
   expect(page.locator('#station-reading')).to_contain_text('S01')
+  page.click('#stations')
+  expect(page.locator('#map [data-station-id]')).to_have_count(0)
+  page.click('#cells')
+  expect(page.locator('#map [data-regional-cells]')).to_have_count(0)
+  page.click('#cells')
+  page.fill('#query','E5')
+  page.press('#query','Enter')
+  expect(page.locator('#place')).to_have_value('bkk-E5')
   page.click('[data-map-in]')
+  page.wait_for_timeout(350)
+  # Click the adjacent cell one grid step east of the selection.
+  point=page.locator('#map svg polygon').evaluate('''p=>{
+    const b=p.getBBox()
+    const q=new DOMPoint(b.x+b.width/2+1000,b.y+b.height/2).matrixTransform(p.getScreenCTM())
+    return [q.x,q.y]
+  }''')
+  page.mouse.click(*point)
+  expect(page.locator('#place')).to_have_value('bkk-E6')
+  page.click('#stations')
   page.click('[data-map-reset]')
   expect(page.locator('#member-reading')).to_be_hidden()
   expect(page.locator('#member-parameters')).to_be_hidden()
@@ -72,6 +91,7 @@ endpoint('user',()=>null,{production:true,auth:{mode:'supabase',configured:true,
   for width in [320,390,768,1440]:
    page.set_viewport_size({'width':width,'height':850})
    assert page.evaluate('document.documentElement.scrollWidth')==width
+   if width==390 and os.environ.get('CAPTURE'):page.screenshot(path='/tmp/phone.png',full_page=True)
    assert page.locator('#map').bounding_box()['y']<page.locator('#guest-action').bounding_box()['y']
   page.select_option('#place','bkk-E5')
   page.click('#assessment-link')
@@ -90,6 +110,8 @@ endpoint('user',()=>null,{production:true,auth:{mode:'supabase',configured:true,
   for id,v in [('kg','70'),('hours','1'),('rate','0.5')]:page.fill('#'+id,v)
   page.click('#inputs button')
   assert page.locator('#result').inner_text()!='—'
+  page.click('#save-result')
+  expect(page.locator('#history li')).to_have_count(1)
   page.click('a.brand')
   expect(page.locator('#member-reading')).to_be_hidden()
   expect(page.locator('#result')).to_have_text('—')
@@ -98,6 +120,7 @@ endpoint('user',()=>null,{production:true,auth:{mode:'supabase',configured:true,
   page.click('#account-link');page.click('form[data-action=logout] button')
   page.wait_for_url(root+'/')
   expect(page.locator('#member-reading')).to_be_hidden()
+  expect(page.locator('#history li')).to_have_count(0)
   page.goto(root+'/health');page.wait_for_url(root+'/login')
   expect(page.locator('#account-title')).to_have_text('เข้าสู่ระบบ')
   page.goto(root+'/#area=bkk-E5')
@@ -143,12 +166,13 @@ endpoint('user',()=>null,{production:true,auth:{mode:'supabase',configured:true,
   for width in [320,390,768,1440]:
    page.set_viewport_size({'width':width,'height':850})
    assert page.evaluate('document.documentElement.scrollWidth')==width
+  page.click('#back-country')
   page.click('[data-province="10"]')
   expect(page.locator('#map-empty')).to_be_visible()
   expect(page.locator('#pm')).to_have_text('—')
   expect(page.locator('#map [data-station-id]')).to_have_count(0)
-  assert not tiles,tiles
+  assert tiles,tiles
   assert not errors, errors
-  print('PASS: 77 provinces, 6 enabled, 71 locked, station selection, no tiles, simulated Google PKCE and SMS and 4 viewports; signup; private ADD; logout; direct route gate; re-login; separate CoreEngine')
+  print('PASS: 77 provinces, 6 enabled, 71 locked, station selection, OSM fallback, simulated Google PKCE and SMS and 4 viewports; signup; private ADD; logout; direct route gate; re-login; separate CoreEngine')
   browser.close()
  finally:proc.terminate();proc.wait()

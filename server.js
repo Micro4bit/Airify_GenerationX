@@ -13,6 +13,9 @@ import { engineView } from './services/engine-view.js'
 import { trialAccounts } from './services/trial.js'
 import { areaCache, acceptsGzip } from './services/area-cache.js'
 const SHARED_ASSETS = new Map([
+  ['/leaflet.js', ['text/javascript', resolve('node_modules/leaflet/dist/leaflet.js')]],
+  ['/leaflet.css', ['text/css', resolve('node_modules/leaflet/dist/leaflet.css')]],
+  ['/leaflet-LICENSE.txt', ['text/plain', resolve('node_modules/leaflet/LICENSE')]],
   ['/supabase.js', ['text/javascript; charset=utf-8',resolve('node_modules/@supabase/supabase-js/dist/umd/supabase.js')]],
   ['/thailand.js', ['text/javascript; charset=utf-8',resolve('apps/shared/thailand.js')]],
   ['/metro.js', ['text/javascript; charset=utf-8',resolve('apps/shared/metro.js')]],
@@ -548,7 +551,7 @@ export function endpoint(app, getSnapshot, options = {}) {
     if (production) {
       const origin = auth.configured ? new URL(auth.supabaseUrl).origin : ''
       res.setHeader('Content-Security-Policy',
-        "default-src 'self'; connect-src 'self' " + origin + "; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+        "default-src 'self'; img-src 'self' https://tile.openstreetmap.org; connect-src 'self' " + origin + "; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
       if (pathname === '/engine/sample' || pathname === '/trial.js' || pathname.startsWith('/api/trial/') ||
           pathname === '/api/v1/snapshot' || (pathname === '/api/v2/areas' && url.searchParams.get('source') !== 'air4thai'))
         return res.writeHead(404).end()

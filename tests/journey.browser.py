@@ -88,7 +88,7 @@ endpoint('user',()=>null,{production:true,auth:{mode:'supabase',configured:true,
   expect(page.locator('#member-reading')).to_be_hidden()
   expect(page.locator('#member-parameters')).to_be_hidden()
   expect(page.locator('#result')).to_have_text('—')
-  for width in [320,390,768,1440]:
+  for width in [320,390,768,850,851,1440]:
    page.set_viewport_size({'width':width,'height':850})
    assert page.evaluate('document.documentElement.scrollWidth')==width
    if width==390 and os.environ.get('CAPTURE'):page.screenshot(path='/tmp/phone.png',full_page=True)
@@ -98,8 +98,17 @@ endpoint('user',()=>null,{production:true,auth:{mode:'supabase',configured:true,
    assert not any(t in page.locator('body').inner_text() for t in ['ADD','รับสัมผัส','ประเมิน','ทดลอง'])
    assert page.locator('.brand svg').count()==0
    assert page.locator('.brand').evaluate("el=>getComputedStyle(el,'::before').backgroundColor")=='rgb(83, 58, 253)'
+   expect(page.locator('#region')).to_contain_text(page.locator('#place option:checked').inner_text())
+   expect(page.locator('#pm')).not_to_have_text('—')
+   mark=page.locator('.brand').evaluate("""el=>{
+     const css=getComputedStyle(el,'::before')
+     return [css.width,css.height,css.clipPath.replaceAll(' 0px',' 0%')]
+   }""")
+   assert mark==['25px','23px','polygon(50% 0%, 100% 100%, 67% 100%, 50% 64%, 32% 100%, 0% 100%)'],mark
    box=nav.bounding_box()
    if width<=850:
+    reading=page.locator('.readings').bounding_box()
+    assert reading['y']+reading['height']<=page.locator('#map').bounding_box()['y']+1
     assert box['y']+box['height']>=845
     expect(page.locator('.map-label')).to_be_visible()
    else:
@@ -184,7 +193,7 @@ endpoint('user',()=>null,{production:true,auth:{mode:'supabase',configured:true,
   expect(page.locator('[data-google]')).to_be_disabled()
   expect(page.locator('input[name=phone]')).to_be_disabled()
   page.click('a.brand')
-  for width in [320,390,768,1440]:
+  for width in [320,390,768,850,851,1440]:
    page.set_viewport_size({'width':width,'height':850})
    assert page.evaluate('document.documentElement.scrollWidth')==width
   page.click('#back-country')
@@ -194,6 +203,6 @@ endpoint('user',()=>null,{production:true,auth:{mode:'supabase',configured:true,
   expect(page.locator('#map [data-station-id]')).to_have_count(0)
   assert tiles,tiles
   assert not errors, errors
-  print('PASS: 77 provinces, 6 enabled, 71 locked, station selection, OSM fallback, simulated Google PKCE and SMS and 4 viewports; signup; private ADD; logout; direct route gate; re-login; separate CoreEngine')
+  print('PASS: 77 provinces, 6 enabled, 71 locked, station selection, OSM fallback, simulated Google PKCE and SMS and 6 viewports; signup; private ADD; logout; direct route gate; re-login; separate CoreEngine')
   browser.close()
  finally:proc.terminate();proc.wait()

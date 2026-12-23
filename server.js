@@ -572,7 +572,7 @@ export function endpoint(app, getSnapshot, options = {}) {
     if (production && pathname === '/healthz') {
       const stamp=Date.parse(options.areas?.state()?.observedAt)
       const age=Date.now()-stamp
-      return sendJson(res,200,{ok:true,version:'0.8.0',snapshotReady:age>=0 && age<7200000,authConfigured:auth.configured})
+      return sendJson(res,200,{ok:true,version:'0.9.0',snapshotReady:age>=0 && age<7200000,authConfigured:auth.configured})
     }
     if (app === 'user' && pathname === '/healthz')
       return sendJson(res, getSnapshot() ? 200 : 503, {

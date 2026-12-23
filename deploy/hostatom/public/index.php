@@ -71,7 +71,7 @@ try {
     $fresh = $timestamp > 0 && $age >= 0 && $age < MAX_AGE;
     if ($path === '/healthz') {
         $ready = $fresh && extension_loaded('curl');
-        reply($ready ? 200 : 503, ['ok'=>$ready, 'snapshotReady'=>$fresh, 'host'=>'hostatom', 'version'=>'0.8.0','authConfigured'=>$readyAuth]);
+        reply($ready ? 200 : 503, ['ok'=>$ready, 'snapshotReady'=>$fresh, 'host'=>'hostatom', 'version'=>'0.9.0','authConfigured'=>$readyAuth]);
     }
     if ($path === '/api/v2/status') {
         reply(200, ['enabled'=>true, 'observedAt'=>$fresh ? gmdate('Y-m-d\TH:00:00.000\Z', $timestamp) : null]);

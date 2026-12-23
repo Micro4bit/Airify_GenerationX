@@ -88,10 +88,6 @@
         </div>
         <div class="grid">
           <section class="map">
-            <div class="row">
-              <h2 id="region">แผนที่ความเข้มข้น</h2>
-              <span class="badge">1 กม.</span>
-            </div>
             <div class="map-tools" id="map-tools">
               <button type="button" data-map-in aria-label="ซูมเข้า">+</button
               ><button type="button" data-map-out aria-label="ซูมออก">−</button
@@ -103,7 +99,7 @@
             <div
               id="map"
               role="region"
-              aria-label="แผนที่ PM2.5และสถานี Air4Thai"
+              aria-label="แผนที่ PM2.5 และสถานี Air4Thai"
             ></div>
             <p id="tile-status" class="meta" role="status"></p>
             <p id="map-empty" class="meta" hidden></p>
@@ -120,8 +116,11 @@
           <section class="tinted">
             <div class="readings">
               <div>
-                <div class="meta">ค่าประมาณ PM2.5</div>
-                <output id="pm">—</output><span>µg/m³</span>
+                <div class="reading-label">
+                  <strong id="region"></strong>
+                  <span>ค่าประมาณ PM2.5 · กริด 1 กม.</span>
+                </div>
+                <output id="pm" aria-live="polite">—</output><span>µg/m³</span>
               </div>
               <div id="member-reading" hidden>
                 <div class="meta">รับสัมผัสเฉลี่ย (ADD)</div>
@@ -130,29 +129,31 @@
               </div>
             </div>
 
-            <form id="area-search" role="search">
-              <input
-                type="search"
-                id="query"
-                placeholder="ค้นหาจังหวัดหรือรหัสช่อง"
-                aria-label="ค้นหาจังหวัดหรือรหัสช่อง"
-                required
-                maxlength="70"
-              />
-              <button>ค้นหา</button>
-            </form>
-            <p class="meta" role="status" id="search-feedback"></p>
-            <label>ตำแหน่งบนแผนที่<select id="place" required></select></label>
-            <p class="meta" id="coords"></p>
-            <button type="button" id="locate" class="link-action" hidden>
-              เลือกช่องใกล้ตำแหน่งของฉัน
-            </button>
-            <div id="favorites" hidden>
-              <button type="button" class="link-action" id="save-area"></button>
-              <button type="button" class="link-action" id="open-area"></button>
-              <p class="meta" id="saved-notice" role="status"></p>
+            <div class="locations">
+              <form id="area-search" role="search">
+                <input
+                  type="search"
+                  id="query"
+                  placeholder="ค้นหาจังหวัดหรือรหัสช่อง"
+                  aria-label="ค้นหาจังหวัดหรือรหัสช่อง"
+                  required
+                  maxlength="70"
+                />
+                <button>ค้นหา</button>
+              </form>
+              <p class="meta" role="status" id="search-feedback"></p>
+              <label>ตำแหน่งบนแผนที่<select id="place" required></select></label>
+              <p class="meta" id="coords"></p>
+              <button type="button" id="locate" class="link-action" hidden>
+                เลือกช่องใกล้ตำแหน่งของฉัน
+              </button>
+              <div id="favorites" hidden>
+                <button type="button" class="link-action" id="save-area"></button>
+                <button type="button" class="link-action" id="open-area"></button>
+                <p class="meta" id="saved-notice" role="status"></p>
+              </div>
+              <p class="meta" id="summary" role="status"></p>
             </div>
-            <p class="meta" id="summary" role="status"></p>
             <p class="note" id="scenario" hidden></p>
             <details id="member-method" hidden>
               <summary>ค่านี้คำนวณอย่างไร</summary>

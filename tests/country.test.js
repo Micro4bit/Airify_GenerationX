@@ -79,6 +79,8 @@ test('production without Supabase or an Air4Thai batch never serves temporary ac
   t.after(() => server.close())
   const get = (path) =>
     fetch('http://127.0.0.1:' + server.address().port + path)
+  const version = JSON.parse(readFileSync('package.json', 'utf8')).version
+  assert.equal((await (await get('/healthz')).json()).version, version)
   const config = await (await get('/api/v1/auth/config')).json()
   assert.deepEqual(config, {
     mode: 'supabase',

@@ -88,7 +88,6 @@ function openProvince(code, id = null) {
   $('national').hidden = !!code
   $('regional').hidden = !code
   $('province').value = code || ''
-  $('region').textContent = names.get(code) || ''
   $('map-caption').textContent = 'ช่องสีเทายังไม่มีค่าประมาณ · ▲ สถานี Air4Thai'
   $('locate').hidden = !snapshot || stale
   place.replaceChildren()
@@ -184,6 +183,7 @@ function render() {
   document.dispatchEvent(new Event('airify:area-changed'))
   const r = data?.results[place.selectedIndex]
   const ok = Boolean(province) && !stale && !unavailable && r?.status === 'ok'
+  $('region').textContent = [names.get(province), r?.name].filter(Boolean).join(' · ')
   $('coords').textContent =
     source === 'air4thai' && r
       ? 'ศูนย์กลางช่อง · ' + r.lat.toFixed(4) + '° N, ' + r.lon.toFixed(4) + '° E'

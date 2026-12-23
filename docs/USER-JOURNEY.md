@@ -21,3 +21,12 @@
 - แก้ apps/user/index.html, account.css, account.js, app.js และ horizon.css ในโฟลเดอร์เดียวกัน รวมถึง apps/mobile/App.tsx, tests/journey.browser.py และเอกสารนี้ ไม่มีไฟล์เพิ่มหรือลบ ไม่เปลี่ยนสมการ ขอบเขตสถานี รอบข้อมูล หรือจำนวนคำขอ CoreEngine ไม่มีการวัดโหลดเพิ่ม
 - ตรวจด้วย npm test ผ่าน 40 รายการ และ python tests/journey.browser.py ผ่านที่ 320, 390, 768 และ 1440 px ใช้ Chromium กับข้อมูลและผู้ให้บริการยืนยันตัวตนจำลอง รวมกรณีโหลดแผนที่พื้นหลังไม่ได้ สร้างชุดเว็บด้วย npm run build:hostatom สำเร็จ
 - node --test apps/mobile/auth-links.test.mjs ผ่าน 2 รายการ และ npm run mobile:check ผ่าน TypeScript กับการสร้าง bundle สำหรับ iOS และ Android ยังไม่ได้ตรวจบนอุปกรณ์จริง
+
+## ตรวจซ้ำหลัง a3afa86 ก่อนรวมเข้า main
+
+- ปรับ apps/user/index.html, apps/user/app.js และ apps/user/horizon.css ให้ชื่อจังหวัด รหัสช่อง และค่าประมาณอยู่ด้วยกัน ย้ายค่าขึ้นเหนือแผนที่เฉพาะหน้าสาธารณะบนมือถือ ลดป้ายที่บังแผนที่ ส่วนสมาชิกยังมีแบบประเมินเฉพาะใน /health
+- แก้ server.js และ deploy/hostatom/public/index.php ให้ /healthz รายงาน 0.9.0 ตรงกับ package.json คงเงื่อนไขความพร้อมเดิม ไม่เปลี่ยน CoreEngine สูตร ADD ตำแหน่งสถานี หรือความถี่เรียกข้อมูล ไม่มีการวัดโหลดใหม่
+- เพิ่มการตรวจใน tests/country.test.js และ tests/journey.browser.py ไม่มีไฟล์เพิ่มหรือลบ
+- `PHP_BIN=/path/to/php node --test tests/basemap.test.js tests/country.test.js tests/hostatom.test.js` ผ่าน 7 รายการ รวม PHP cache และตรวจไวยากรณ์ PHP ผ่าน สร้างชุดเว็บด้วย `npm run build:hostatom` สำเร็จ
+- `CHROMIUM_PATH=/path/to/chromium python tests/journey.browser.py` ผ่านที่ 320, 390, 768, 850, 851 และ 1440 px รวมโลโก้เดิม การเลือกช่อง แถบล่าง การเข้าสู่ระบบจำลอง และการซ่อน ADD ก่อนเข้าบัญชี ใช้ข้อมูลทดสอบและจำลองกรณีแผนที่พื้นหลังโหลดไม่ได้
+- ก่อนเผยแพร่ ตรวจหน้าเว็บบนโฮสต์จริงกับข้อมูล Air4Thai รอบล่าสุด แผนที่พื้นหลัง การยืนยัน Google และ SMS ด้วย Supabase ที่ตั้งค่าสำหรับ Airify รอบนี้ไม่ได้แก้แอป Native หรือทดสอบบนอุปกรณ์จริง

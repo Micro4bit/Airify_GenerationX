@@ -20,6 +20,7 @@ endpoint('user',()=>null,{production:true,auth:{mode:'supabase',configured:true,
   errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   root='http://127.0.0.1:4290'
   calls=[]
+  choices=dict(member='fixture-user',terms=False,timeline=False,nickname='')
   def provider(route):
    req=route.request
    url=urlsplit(req.url)
@@ -37,7 +38,12 @@ endpoint('user',()=>null,{production:true,auth:{mode:'supabase',configured:true,
     assert params['code_challenge_method']==['s256'] and params['code_challenge']
     route.fulfill(status=302,headers={'location':root+'/auth/callback?code=provider-test-code'})
     return
-   if action=='user': result=account
+   if action=='airify_choices':
+    assert set(payload)=={'policy_version','action','nickname'}
+    if payload['action']=='accept': choices.update(terms=True,nickname=payload['nickname'])
+    if payload['action'] in ('allow','withdraw'): choices.update(timeline=payload['action']=='allow')
+    result=choices
+   elif action=='user': result=account
    elif action in ['token','verify']:
     result={'user':account,'access_token':'fixture-token','refresh_token':'fixture-refresh','expires_in':3600,'token_type':'bearer'}
    else: result={}
@@ -134,6 +140,11 @@ endpoint('user',()=>null,{production:true,auth:{mode:'supabase',configured:true,
   assert any(a=='otp' and b['phone']=='+66812345678' and b['create_user'] for a,b in calls)
   assert any(a=='verify' and b['type']=='sms' for a,b in calls)
   page.wait_for_url(root+'/health')
+  expect(page.locator('#agree')).not_to_be_checked()
+  page.click('#accept')
+  expect(page.locator('#privacy')).to_be_visible()
+  page.check('#agree')
+  page.click('#accept')
   expect(page.locator('#member-reading')).to_be_visible()
   expect(page.locator('#place')).to_have_value('bkk-E5')
   expect(page.locator('#result')).to_have_text('—')
@@ -141,7 +152,17 @@ endpoint('user',()=>null,{production:true,auth:{mode:'supabase',configured:true,
   page.click('#inputs button')
   assert page.locator('#result').inner_text()!='—'
   page.click('#save-result')
+  expect(page.locator('#agree')).not_to_be_checked()
+  page.click('#decline')
+  expect(page.locator('#history li')).to_have_count(0)
+  page.click('#save-result')
+  page.check('#agree')
+  page.click('#accept')
   expect(page.locator('#history li')).to_have_count(1)
+  page.click('#privacy-settings')
+  page.click('#accept')
+  expect(page.locator('#history li')).to_have_count(0)
+  assert not choices['timeline']
   page.click('a.brand')
   expect(page.locator('#member-reading')).to_be_hidden()
   expect(page.locator('#result')).to_have_text('—')

@@ -200,12 +200,13 @@
                 <button disabled>คำนวณ ADD</button>
               </form>
               <button type="button" id="save-result" disabled>
-                เก็บผลในหน้านี้
+                บันทึกลงไทม์ไลน์
               </button>
               <details>
-                <summary>ประวัติการประเมิน</summary>
+                <summary>ไทม์ไลน์การประเมิน</summary>
                 <p class="meta">ประวัติจะหายเมื่อโหลดหน้าใหม่หรือออกจากระบบ</p>
                 <ol id="history"></ol>
+                <button id="privacy-settings" type="button">จัดการความยินยอม</button>
               </details>
             </section>
           </section>
@@ -223,6 +224,29 @@
       </section>
     </main>
 
+    <dialog id="privacy" aria-labelledby="privacy-title">
+      <form id="decision">
+        <strong>Airify</strong>
+        <h2 id="privacy-title">ข้อมูลพื้นฐาน</h2>
+        <section id="basic">
+          <label>ชื่อเล่น (ไม่บังคับ)<input id="nickname" maxlength="24" placeholder="อยากให้เราเรียกคุณว่าอะไร"></label>
+          <p>เก็บชื่อเล่นในโปรไฟล์เพื่อทักทายคุณ ไม่ต้องระบุอายุหรือวันเกิด</p>
+          <details><summary>ข้อตกลงการใช้งาน · ฉบับที่ 1</summary>
+            <p>ใช้ข้อมูลของคุณเองในการประเมิน ผลคำนวณเป็นค่าประมาณเพื่อประกอบการตัดสินใจ ไม่ใช่การวินิจฉัยโรค</p>
+          </details>
+        </section>
+        <section id="timeline-policy" hidden>
+          <p>Airify ใช้น้ำหนัก ระยะเวลา อัตราการหายใจ และค่าฝุ่นเพื่อประเมินการรับฝุ่นบนอุปกรณ์</p>
+          <p>ไทม์ไลน์เก็บชื่อพื้นที่ รอบเวลาข้อมูล และผลประเมินในหน้านี้เท่านั้น ไม่ส่งรายการไปเก็บในฐานข้อมูล ลบได้โดยโหลดใหม่ ออกจากบัญชี หรือถอนความยินยอมที่เมนูไทม์ไลน์</p>
+          <p>คุณคำนวณได้โดยไม่ต้องบันทึกไทม์ไลน์</p>
+        </section>
+        <p>Airify บันทึกการตอบรับ เวอร์ชัน และเวลาไว้กับบัญชีใน Supabase จนกว่าจะลบบัญชี</p>
+        <label id="permission"><input id="agree" type="checkbox" required><span id="agreement"></span></label>
+        <p id="policy-error" role="alert"></p>
+        <button id="accept">ดำเนินการต่อ</button>
+        <button type="button" id="decline">กลับไปดูแผนที่</button>
+      </form>
+    </dialog>
     <script src="/supabase.js"></script>
     <script src="/leaflet.js"></script>
     <script src="/geographiclib.js"></script>

@@ -202,6 +202,22 @@ test('local Supabase Auth, Mailpit capture, cross-platform session, RLS isolatio
 
   // 5. RLS isolation: User A cannot read or mutate User B, nor escalate role.
   const tokenA = (await webClient.restoreSession()).session.accessToken
+  const choice = async (token, action, version = 1) => {
+    const response = await fetch(auth.supabaseUrl + '/rest/v1/rpc/airify_choices', {
+      method: 'POST',
+      headers: { apikey: auth.supabaseAnonKey, Authorization: 'Bearer ' + token, 'Content-Type':'application/json' },
+      body: JSON.stringify({ action, policy_version: version }),
+    })
+    if (!response.ok) return response.status
+    return response.json()
+  }
+  assert.equal(await choice(tokenA, 'allow'), 400)
+  assert.equal(await choice(tokenA, 'accept', 0), 400)
+  assert.equal((await choice(tokenA, 'accept')).terms, true)
+  assert.equal((await choice(tokenA, 'allow')).timeline, true)
+  assert.equal((await choice(tokenA, 'read')).timeline, true)
+  assert.equal((await choice(verifiedB.session.accessToken, 'read')).terms, false)
+  assert.equal((await choice(tokenA, 'withdraw')).timeline, false)
   const readOwnProfile = await webClient.updateProfile({ displayName: 'Updated A' })
   assert.equal(readOwnProfile.ok, true)
   assert.equal(readOwnProfile.user.displayName, 'Updated A')

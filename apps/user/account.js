@@ -1,7 +1,8 @@
 const $ = (id) => document.getElementById(id)
 const controls = $('account-controls')
 const place = $('place')
-let auth,
+let db,
+  auth,
   user,
   ready = false,
   busy = false,
@@ -29,6 +30,10 @@ function updateUser(next) {
   if (user && user.id !== next?.id) {
     $('saved-notice').textContent = ''
     document.dispatchEvent(new Event('airify:account-cleared'))
+  }
+  if (user?.id !== next?.id) {
+    choices = null
+    closePolicy()
   }
   user = next
 }
@@ -172,7 +177,11 @@ function render() {
     history.replaceState(null, '', '/login')
     path = '/login'
   }
-  const health = path === '/health' && !!user && !recovery
+  const requested = path === '/health' && !!user && !recovery
+  const health = requested && choices?.terms === true
+  if (!requested) closePolicy()
+  else if (!choices) requestPolicy('read')
+  else if (!health) showPolicy('accept')
   const map = path === '/' || health
   $('account').hidden = map
   $('assessment').hidden = !map
@@ -193,11 +202,16 @@ function render() {
   ])
     $(id).hidden = !health
   $('page-heading').textContent = health
-    ? 'ประเมินการรับสัมผัสฝุ่น'
+    ? (choices.nickname ? 'สวัสดี ' + choices.nickname + ' · ' : '') +
+      'ประเมินการรับสัมผัสฝุ่น'
     : 'แผนที่คุณภาพอากาศ PM2.5'
   document.dispatchEvent(
     new CustomEvent('airify:assessment-access', { detail: health }),
   )
+  if (requested && !health) {
+    $('account').hidden = true
+    return
+  }
   if (map) {
     controls.replaceChildren()
     document.title = $('page-heading').textContent + ' · Airify'
@@ -374,7 +388,7 @@ async function start() {
       })
     ).json()
     if (!config.configured || config.mode !== 'supabase') return
-    auth = globalThis.supabase.createClient(
+    db = globalThis.supabase.createClient(
       config.supabaseUrl,
       config.supabaseAnonKey,
       {
@@ -385,7 +399,8 @@ async function start() {
           autoRefreshToken: true,
         },
       },
-    ).auth
+    )
+    auth = db.auth
     auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
         updateUser(null)
@@ -412,5 +427,116 @@ async function start() {
     ready = true
     render()
   }
+}
+
+let choices = null
+let pending = null
+let decision
+let saveAfterApproval = false
+const policy = $('privacy')
+function closePolicy() {
+  pending = null
+  saveAfterApproval = false
+  policy.close()
+  $('decision').reset()
+}
+function showPolicy(action) {
+  decision = action
+  const basic = action === 'accept'
+  const check = basic || action === 'allow'
+  $('basic').hidden = !basic
+  $('timeline-policy').hidden = basic || action === 'read'
+  $('permission').hidden = !check
+  $('agree').required = check
+  $('agree').checked = false
+  $('agreement').textContent = basic
+    ? 'ฉันยอมรับข้อตกลงการใช้งาน'
+    : 'ฉันยินยอมให้บันทึกผลลงไทม์ไลน์ในหน้านี้'
+  $('privacy-title').textContent = basic
+    ? 'ข้อมูลพื้นฐาน'
+    : action === 'read'
+      ? 'ตรวจสอบบัญชี'
+      : 'นโยบายไทม์ไลน์ · ฉบับที่ 1'
+  $('accept').textContent = {
+    accept: 'ดำเนินการต่อ',
+    allow: 'ยินยอม',
+    withdraw: 'ถอนความยินยอมและลบรายการ',
+    read: 'ลองอีกครั้ง',
+  }[action]
+  $('accept').disabled = false
+  $('decline').textContent =
+    basic || action === 'read' ? 'กลับไปดูแผนที่' : 'ปิด'
+  $('policy-error').textContent = ''
+  if (!policy.open) policy.showModal()
+}
+async function requestPolicy(action) {
+  if (pending || !user) return
+  const token = {}
+  pending = token
+  $('accept').disabled = true
+  try {
+    const { data, error } = await db
+      .rpc('airify_choices', {
+        action,
+        policy_version: 1,
+        nickname: action === 'accept' ? $('nickname').value.trim() : '',
+      })
+      .abortSignal(AbortSignal.timeout(8000))
+    if (pending !== token) return
+    if (
+      error ||
+      data?.member !== user.id ||
+      typeof data.terms !== 'boolean' ||
+      typeof data.timeline !== 'boolean'
+    )
+      throw Error()
+    choices = data
+    const shouldSave = saveAfterApproval
+    closePolicy()
+    if (!data.timeline) $('history').replaceChildren()
+    if (
+      !data.terms ||
+      action === 'accept' ||
+      (action === 'read' && !shouldSave)
+    ) {
+      render()
+    } else if (shouldSave && data.timeline) {
+      document.dispatchEvent(new Event('airify:record'))
+    } else if (shouldSave) {
+      saveAfterApproval = true
+      showPolicy('allow')
+    }
+  } catch {
+    if (pending !== token) return
+    if (action === 'read') showPolicy('read')
+    $('policy-error').textContent =
+      'เชื่อมต่อข้อมูลบัญชีไม่ได้ กรุณาลองอีกครั้ง'
+  } finally {
+    if (pending === token) {
+      pending = null
+      $('accept').disabled = false
+    }
+  }
+}
+$('decision').onsubmit = (event) => {
+  event.preventDefault()
+  requestPolicy(decision)
+}
+policy.oncancel = (event) => {
+  event.preventDefault()
+  $('decline').click()
+}
+$('decline').onclick = () => {
+  if (pending) return
+  closePolicy()
+  if (!choices?.terms) go('/')
+}
+$('privacy-settings').onclick = () =>
+  showPolicy(choices?.timeline ? 'withdraw' : 'allow')
+$('save-result').onclick = () => {
+  if (pending || !choices?.terms || !user) return
+  saveAfterApproval = true
+  if (choices.timeline) requestPolicy('read')
+  else showPolicy('allow')
 }
 start()

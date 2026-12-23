@@ -272,3 +272,79 @@ header.user { gap: 12px; }
 #account-controls summary {cursor:pointer;color:var(--pressed);padding-block:6px}
 #account-controls .or {display:flex;align-items:center;gap:12px;color:var(--secondary);font-size:14px;margin:18px 0}
 #account-controls .or:before,#account-controls .or:after {content:'';flex:1;height:1px;background:var(--line)}
+
+#privacy {
+  width: min(420px, 94vw);
+  max-height: 90dvh;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  color: #16243a;
+  background: white;
+}
+#privacy::backdrop {
+  background: #10203977;
+  backdrop-filter: blur(5px);
+}
+#decision {
+  padding: clamp(18px, 5vw, 28px);
+  display: grid;
+  gap: 12px;
+}
+#decision [hidden],
+#policy-error:empty {
+  display: none;
+}
+#decision strong,
+#decision summary {
+  color: #533afd;
+  font-weight: 700;
+}
+#decision h2,
+#decision p {
+  margin: 0;
+}
+#decision p {
+  font-size: 15px;
+  line-height: 1.65;
+  color: #485570;
+}
+#decision section {
+  display: grid;
+  gap: 10px;
+}
+#decision button,
+#nickname {
+  width: 100%;
+  border-radius: 14px;
+  min-height: 46px;
+  padding: 10px;
+  font-size: 16px;
+}
+#decision button {
+  background: #533afd;
+  color: white;
+  border: none;
+}
+#decision #decline {
+  background: #eff2f8;
+  color: #192639;
+}
+#decision #permission {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+#decision #agree {
+  appearance: auto;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  flex: none;
+  margin: 2px 0;
+  accent-color: #533afd;
+}
+#decision #policy-error {
+  color: #b02038;
+}

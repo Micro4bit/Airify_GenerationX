@@ -230,7 +230,7 @@ document.addEventListener('airify:assessment-access', (event) => {
   if (!memberAssessment) scenarioConfirmed = false
   render()
 })
-$('save-result').onclick = () => {
+document.addEventListener('airify:record', () => {
   updateAge()
   if (!memberAssessment || stale || $('save-result').disabled) return
   const item = document.createElement('li')
@@ -241,8 +241,9 @@ $('save-result').onclick = () => {
     $('result').textContent + ' µg/kg/day',
   ].join(' · ')
   $('history').prepend(item)
+  $('history').closest('details').open = true
   $('save-result').disabled = true
-}
+})
 form.oninput = () => {
   $('save-result').disabled = true
   if (!memberAssessment) return

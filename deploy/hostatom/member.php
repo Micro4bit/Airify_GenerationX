@@ -73,6 +73,9 @@ function member(string $action): never {
         query($db,'DELETE FROM gx_limits WHERE expires<? LIMIT 100',[$now]);
         query($db,'DELETE FROM gx_pending WHERE expires<? LIMIT 100',[$now]);
         if ($group==='signup') {
+            if (query($db,'SELECT 1 FROM gx_members WHERE email=?',[$email])->fetchColumn()) {
+                fail(409,'Already registered');
+            }
             if ($action==='signup') {
                 if (strlen($pass)<8 || strlen($pass)>72 || str_contains($pass,"\0")) fail(400,'Invalid password');
                 $_SESSION['pending']=['email'=>$email,'hash'=>password_hash($pass,PASSWORD_DEFAULT),'nonce'=>bin2hex(random_bytes(24))];

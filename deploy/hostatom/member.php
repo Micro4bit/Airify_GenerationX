@@ -49,7 +49,7 @@ function member(string $action): never {
     if (!is_array($body) || strlen(json_encode($body))>4096) fail(400,'Invalid request');
     ini_set('session.use_strict_mode','1');
     session_name('__Host-airify');
-    session_set_cookie_params(['secure'=>true,'httponly'=>true,'path'=>'/','samesite'=>'Lax']);
+    session_set_cookie_params(['lifetime'=>2592000,'secure'=>true,'httponly'=>true,'path'=>'/','samesite'=>'Lax']);
     session_start();
     if ($action==='logout') {
         $_SESSION=[];
@@ -114,7 +114,7 @@ function member(string $action): never {
             $id=(int)$row['id'];
         }
         session_regenerate_id(true);
-        $_SESSION=['member'=>$id,'expires'=>$now+28800];
+        $_SESSION=['member'=>$id,'expires'=>$now+2592000];
     }
     $id=$_SESSION['member']??null;
     if (!$id || ($_SESSION['expires']??0)<=$now) fail(401,'Login required');

@@ -92,7 +92,15 @@ export default function App() {
     }
   }, [dropdownOpen])
 
+  useEffect(() => {
+    if (loggedIn && route === '/login') window.location.replace(web)
+  }, [loggedIn, route])
+
   function navigate(path) {
+    if (loggedIn && path === '/login') {
+      window.location.replace(web)
+      return
+    }
     setMenuOpen(false)
     setDropdownOpen(false)
     if (noticeDialog.current?.open) noticeDialog.current.close()

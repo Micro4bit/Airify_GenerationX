@@ -45,7 +45,7 @@ try {
         header('Location: ' . SITE . '/', true, 302);
         exit;
     }
-    if (preg_match('~^/api/member/(signup|resend|verify|login|logout|profile|record|remove|preferences|session|accept|allow|withdraw)$~D',$path,$matches)) {
+    if (preg_match('~^/api/member/(signup|resend|verify|login|logout|email-code|profile|record|remove|preferences|session|accept|allow|withdraw)$~D',$path,$matches)) {
         require dirname(__DIR__).'/member.php';
         member($matches[1]);
     }

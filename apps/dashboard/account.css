@@ -180,3 +180,10 @@ body:has(#account:not([hidden])){background:#f3f5fa}
     grid-row: 2;
   }
 }
+
+#account #body-profile[hidden], #account #change-email[hidden] {display:none}
+#account #profile-edit {width:100%;border:none;border-radius:16px;padding:12px;background:#5334da;color:white;font-weight:700;cursor:pointer}
+#account #profile-edit[aria-expanded=true], #account #body-profile #send-code {background:#efedff;color:#4729c7}
+#account #change-email {display:grid;gap:10px}
+#account #body-profile input {display:block;width:100%;box-sizing:border-box}
+#account #account-description {overflow-wrap:anywhere}

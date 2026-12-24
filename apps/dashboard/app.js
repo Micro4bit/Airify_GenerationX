@@ -46,7 +46,7 @@ async function member(action, fields={}) {
     sessionStorage.removeItem(bodyKey)
     location.replace('/login')
   }
-  if(!result.ok) throw Error('Account unavailable')
+  if(!result.ok) throw Object.assign(Error('Account unavailable'),{status:result.status})
   return result.json()
 }
 const bodyKey = 'airify.measurements'
@@ -54,17 +54,67 @@ function applyWeight(weight) {
   const w = weight === null || weight === undefined ? '' : String(weight)
   $('profile-weight').value = $('first-weight').value = $('kg').value = $('kg').defaultValue = w
 }
-$('body-profile').onsubmit = async event => {
+let accountProfile
+const editor=$('body-profile')
+const emailField=$('profile-email')
+const passwordField=$('profile-password')
+const codeField=$('profile-code')
+const newEmail=()=>emailField.value.trim().toLowerCase()
+function showEditor(open) {
+  editor.hidden=!open
+  $('profile-edit').setAttribute('aria-expanded',String(open))
+  $('profile-edit').textContent=open?'ยกเลิก':'แก้ไขข้อมูล'
+  $('account-error').textContent=$('account-status').textContent=''
+  emailField.value=accountProfile.email
+  $('profile-phone').value=accountProfile.phone||''
+  $('profile-weight').value=accountProfile.weight_kg??''
+  emailField.oninput()
+  if(open) emailField.focus()
+}
+$('profile-edit').onclick=()=>showEditor(editor.hidden)
+emailField.oninput=()=>{
+  const changed=newEmail()!==accountProfile.email
+  $('change-email').hidden=!changed
+  codeField.disabled=passwordField.disabled=!changed
+  codeField.required=changed
+  passwordField.value=codeField.value=''
+  $('account-status').textContent=''
+}
+function profileError(e){
+  $('account-error').textContent=({403:'รหัสผ่านไม่ถูกต้อง',409:'อีเมลนี้มีบัญชีแล้ว',422:'รหัสไม่ถูกต้องหรือหมดอายุ กรุณาตรวจสอบหรือขอรหัสใหม่',429:'ลองอีกครั้งใน 10 นาที',503:'ส่งอีเมลไม่ได้ กรุณาลองใหม่'})[e.status]||'ทำรายการไม่ได้ กรุณาตรวจสอบข้อมูลอีกครั้ง'
+}
+$('send-code').onclick=async()=>{
+  if(!emailField.reportValidity())return
+  if(!passwordField.value){passwordField.focus();$('account-error').textContent='กรอกรหัสผ่านปัจจุบันก่อนขอรหัส';return}
+  $('account-error').textContent=$('account-status').textContent=''
+  const email=newEmail()
+  $('send-code').disabled=true
+  try{
+    await member('email-code',{email,password:passwordField.value})
+    if(!editor.hidden && email===newEmail()){
+      $('account-status').textContent='ส่งรหัสแล้ว ใช้ได้ภายใน 10 นาที'
+      codeField.focus()
+    }
+  }catch(e){profileError(e)}
+  finally{passwordField.value='';$('send-code').disabled=false}
+}
+editor.onsubmit=async event=>{
   event.preventDefault()
-  const raw = $('profile-weight').value.trim()
-  const weight_kg = raw === '' ? null : Number(raw)
-  try {
-    const updated = await member('profile', { weight_kg,height_cm:Number($('profile-height').value)||null })
-    applyWeight(updated.weight_kg)
-    $('account-status').textContent = 'บันทึกน้ำหนักในฐานข้อมูลแล้ว'
-  } catch {
-    $('account-status').textContent = 'บันทึกไม่ได้ กรุณาลองใหม่'
+  const phone=$('profile-phone').value.replace(/[\s()-]/g,'')
+  $('account-error').textContent=''
+  if(phone&&!/^\+?\d{8,15}$/.test(phone)){
+    $('account-error').textContent='กรอกเบอร์โทรศัพท์ 8–15 หลัก'
+    return
   }
+  $('profile-save').disabled=$('profile-edit').disabled=true
+  try{
+    const updated=await member('profile',{phone,email:newEmail(),token:codeField.value,weight_kg:$('profile-weight').valueAsNumber||null})
+    hydrate(updated)
+    applyWeight(updated.weight_kg)
+    showEditor(false)
+    $('account-status').textContent='บันทึกข้อมูลแล้ว'
+  }catch(e){profileError(e)}
+  finally{$('profile-save').disabled=$('profile-edit').disabled=false}
 }
 const key = 'airify.timeline'
 const version = 1
@@ -77,6 +127,9 @@ let preferred=''
 const prefIds={gps:'pref-gps',areaAlerts:'pref-area-alert',riskAlerts:'pref-risk-alert'}
 function hydrate(profile) {
   if(profile.id!==owner) return location.reload()
+  accountProfile=profile
+  $('phone-display').textContent=profile.phone||'ยังไม่ได้ระบุ'
+  $('account-description').textContent=profile.email
   $('greeting').textContent = [greeting,profile.nickname].join(' ').trim()
   consentAt=Number(profile.timeline)===1
   $('pref-pdpa').checked=consentAt
@@ -100,9 +153,8 @@ async function refreshSession(){
     const p=await member('session')
     hydrate(p)
     if(!consentAt && !$('calculator').hidden) showCalculator(false)
-    if($('calculator').hidden && !$('body-profile').contains(document.activeElement)){
+    if($('calculator').hidden && editor.hidden){
       applyWeight(p.weight_kg)
-      $('profile-height').value=p.height_cm??''
     }
   }catch{$('account-error').textContent='ซิงก์ไม่ได้ กรุณาโหลดใหม่'}
 }
@@ -115,7 +167,6 @@ function askPrivacy(openCalculator = false) {
   const basic = !termsAt
   $('basic').hidden = !basic
   $('first-weight').disabled = !basic
-  $('first-height').disabled = !basic
   $('notice').hidden = basic
   $('terms').required = basic
   $('terms').checked = $('agree').checked = false
@@ -136,7 +187,7 @@ $('setup').onsubmit = async event => {
   $('accept').disabled = true; $('setup-close').disabled = true
   try {
     const action=!termsAt?'accept':consentAt?'withdraw':'allow'
-    const saved=await member(action,{nickname:$('nickname').value.trim(),weight_kg:!termsAt&&$('first-weight').value.trim()!==''?Number($('first-weight').value.trim()):undefined,height_cm:Number($('first-height').value)||null,version:action==='allow'?2:1,confirmed:true})
+    const saved=await member(action,{nickname:$('nickname').value.trim(),weight_kg:!termsAt&&$('first-weight').value.trim()!==''?Number($('first-weight').value.trim()):undefined,version:action==='allow'?2:1,confirmed:true})
     $('pref-pdpa').checked=!!saved.timeline
     $('policy-error').textContent=''
   } catch {
@@ -172,7 +223,6 @@ function initialize(profile) {
   consentAt = profile.timeline === 1
   form.reset()
   applyWeight(profile.weight_kg)
-  $('profile-height').value=profile.height_cm??''
   hydrate(profile)
   const account = location.pathname === '/account'
   $('account').hidden=!account

@@ -199,7 +199,6 @@ function Dashboard({
   const [tab, setTab] = useState(0),
     [nickname, setNickname] = useState(user.nickname),
     [kg, setKg] = useState(String(user.weight_kg??'')),
-    [height,setHeight]=useState(String(user.height_cm??'')),
     [search,setSearch]=useState(''),[manual,setManual]=useState(''),
     [agree, setAgree] = useState(false)
   const [entries, setEntries] = useState<Entry[]>([]),
@@ -217,7 +216,7 @@ function Dashboard({
   useEffect(() => {
     setEntries(user.timeline && user.day===today()?user.entries??[]:[])
   }, [user])
-  useEffect(()=>{setKg(String(user.weight_kg??''));setHeight(String(user.height_cm??''))},[user.weight_kg,user.height_cm])
+  useEffect(()=>{setKg(String(user.weight_kg??''))},[user.weight_kg])
   useEffect(()=>{if(user.prefs?.area)setArea(user.prefs.area)},[user.prefs?.area])
   useEffect(()=>setManual(''),[area])
   useEffect(() => {
@@ -305,7 +304,7 @@ function Dashboard({
   const weight = decimal(kg),
     hours = decimal(duration),
     breath = decimal(rate)
-  const valid = Number.isFinite(weight) && weight >= 0.1 && weight<=500 && (!height || decimal(height)>=1 && decimal(height)<=300)
+  const valid = Number.isFinite(weight) && weight >= 0.1 && weight<=500
   const dose =
     row &&
     valid &&
@@ -360,12 +359,12 @@ function Dashboard({
       userLabel={user.email}
       isDemo={false}
       initialDisplayName={user.nickname || 'ผู้ใช้งาน Airify'}
-      initialWeightKg={String(user.weight_kg??'')} initialHeight={height}
+      initialWeightKg={String(user.weight_kg??'')} initialPhone={user.phone??''}
       prefs={user.prefs} timeline={!!user.timeline} manageTimeline={()=>setTab(1)}
       onPreference={pref=>run(async()=>update(await member('preferences',pref)))}
-      onSaveProfile={(nextName,nextWeight,nextHeight)=>run(async()=>{
-        if((nextWeight && !(decimal(nextWeight)>=0.1 && decimal(nextWeight)<=500))||(nextHeight && !(decimal(nextHeight)>=1 && decimal(nextHeight)<=300)))throw Error('ตรวจสอบน้ำหนักและส่วนสูง')
-        update(await member('profile',{nickname:nextName,weight_kg:nextWeight?decimal(nextWeight):null,height_cm:nextHeight?decimal(nextHeight):null}))
+      onSaveProfile={(nextName,nextWeight,nextPhone)=>run(async()=>{
+        if((nextWeight && !(decimal(nextWeight)>=0.1 && decimal(nextWeight)<=500))||(nextPhone && !/^\+?[0-9]{8,15}$/.test(nextPhone)))throw Error('ตรวจสอบน้ำหนักและเบอร์โทรศัพท์')
+        update(await member('profile',{nickname:nextName,weight_kg:nextWeight?decimal(nextWeight):null,phone:nextPhone}))
       })}
       onLogout={() =>
         run(async () => {
@@ -380,9 +379,8 @@ function Dashboard({
       <Text>{user.email}</Text>
       <Field label="ชื่อเล่น (ไม่บังคับ)" value={nickname} set={setNickname} />
       <Field label="น้ำหนัก (กก.)" number value={kg} set={setKg} />
-      <Field label="ส่วนสูง (ซม. ไม่บังคับ)" number value={height} set={setHeight}/>
       <Text>
-        Airify เก็บอีเมล ชื่อเล่น น้ำหนัก ส่วนสูง และประวัติความยินยอมในบัญชีบน HostAtom
+        Airify เก็บอีเมล ชื่อเล่น น้ำหนัก และประวัติความยินยอมในบัญชีบน HostAtom
         จนลบบัญชี ผลประเมินใช้ประกอบการตัดสินใจเท่านั้น
         ไม่มีผลเป็นการวินิจฉัยโรค กรุณากรอกข้อมูลของคุณเอง
       </Text>
@@ -402,7 +400,7 @@ function Dashboard({
           run(async () => {
             update(
               await member('accept', {
-                nickname, weight_kg:weight,height_cm:height?decimal(height):null,
+                nickname, weight_kg:weight,
                 version: 1,
                 confirmed: true,
               }),

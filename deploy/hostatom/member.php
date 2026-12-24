@@ -33,7 +33,7 @@ function sendVerification(string $email, string $otp): bool {
             'from'=>'Airify <noreply@airify.micro4bit.com>',
             'to'=>[$email],
             'subject'=>'รหัสยืนยันบัญชี Airify',
-            'text'=>"รหัสยืนยันของคุณคือ $otp\nรหัสมีอายุ 10 นาที โปรดอย่าแชร์รหัสนี้กับผู้อื่น\nหากคุณไม่ได้สมัคร Airify ให้ละเว้นอีเมลนี้"
+            'text'=>"รหัสยืนยันของคุณคือ $otp\nรหัสมีอายุ 10 นาที โปรดอย่าแชร์รหัสนี้กับผู้อื่น\nหากคุณไม่ได้ขอรหัสนี้ ให้ละเว้นอีเมลนี้"
         ], JSON_THROW_ON_ERROR)
     ]);
     $response = curl_exec($request);
@@ -121,6 +121,27 @@ function member(string $action): never {
     if (!query($db,"SHOW COLUMNS FROM gx_members LIKE 'weight_kg'")->fetch()) {
         $db->exec('ALTER TABLE gx_members ADD COLUMN weight_kg DECIMAL(5,2) NULL');
     }
+    if (!query($db,"SHOW COLUMNS FROM gx_members LIKE 'phone'")->fetch()) {
+        $db->exec("ALTER TABLE gx_members ADD COLUMN IF NOT EXISTS phone VARCHAR(16) NULL");
+    }
+    if ($action==='email-code') {
+        $email=strtolower(trim((string)($body['email']??'')));
+        if (strlen($email)>254 || !filter_var($email,FILTER_VALIDATE_EMAIL)) fail(400,'Invalid email');
+        foreach (["member/$id","email/$email"] as $key) {
+            $bucket=hash('sha256',"change/$key/".intdiv($now,600));
+            query($db,'INSERT INTO gx_limits (bucket,expires) VALUES (?,?) ON DUPLICATE KEY UPDATE hits=hits+1',[$bucket,$now+1200]);
+            if (query($db,'SELECT hits FROM gx_limits WHERE bucket=?',[$bucket])->fetchColumn()>5) fail(429,'Try later');
+        }
+        $row=query($db,'SELECT email,passhash FROM gx_members WHERE id=?',[$id])->fetch();
+        $pass=$body['password']??null;
+        if (!$row || !is_string($pass) || strlen($pass)>72 || !password_verify($pass,$row['passhash'])) fail(403,'Invalid password');
+        if (query($db,'SELECT 1 FROM gx_members WHERE email=?',[$email])->fetchColumn()) fail(409,'Email unavailable');
+        unset($_SESSION['change']);
+        $otp=(string)random_int(100000,999999);
+        if (!sendVerification($email,$otp)) fail(503,'Mail unavailable');
+        $_SESSION['change']=['old'=>$row['email'],'email'=>$email,'hash'=>password_hash($otp,PASSWORD_DEFAULT),'expires'=>$now+600,'tries'=>5];
+        reply(200,['ok'=>true]);
+    }
     require_once __DIR__.'/daily.php';
     if (!query($db,"SHOW TABLES LIKE 'gx_daily'")->fetch()) $db->exec("CREATE TABLE IF NOT EXISTS gx_daily (
  member_id BIGINT UNSIGNED PRIMARY KEY,
@@ -129,7 +150,7 @@ function member(string $action): never {
  prefs TEXT NOT NULL, FOREIGN KEY(member_id) REFERENCES gx_members(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $db->beginTransaction();
-    $profile=query($db,'SELECT id,email,nickname,terms,timeline,weight_kg FROM gx_members WHERE id=? FOR UPDATE',[$id])->fetch(\PDO::FETCH_ASSOC);
+    $profile=query($db,'SELECT id,email,phone,nickname,terms,timeline,weight_kg FROM gx_members WHERE id=? FOR UPDATE',[$id])->fetch(\PDO::FETCH_ASSOC);
     if (!$profile) fail(401,'Login required');
     if (in_array($action,['accept','allow','withdraw'],true)) {
         if (($body['version']??0)!==($action==='allow'?2:1) || ($body['confirmed']??false)!==true) fail(400,'Confirmation required');
@@ -151,7 +172,25 @@ function member(string $action): never {
         }
         query($db,'INSERT INTO gx_choices(member_id,decision,revision) VALUES (?,?,?)',[$id,$action,$body['version']]);
     } elseif ($action==='profile') {
-        $weight=$body['weight_kg']??null;
+        if (array_key_exists('phone',$body)) {
+            $phone=$body['phone'];
+            if (!is_string($phone) || ($phone!=='' && !preg_match('/^\+?[0-9]{8,15}$/D',$phone))) fail(400,'Invalid phone');
+            $profile['phone']=$phone===''?null:$phone;
+            query($db,'UPDATE gx_members SET phone=? WHERE id=?',[$profile['phone'],$id]);
+        }
+        $email=strtolower(trim((string)($body['email']??$profile['email'])));
+        if ($email!==$profile['email']) {
+            $change=$_SESSION['change']??null;
+            $token=$body['token']??'';
+            if (!$change || $change['old']!==$profile['email'] || $change['email']!==$email ||
+                $change['expires']<=$now || $change['tries']<=0) fail(422,'Request new code');
+            $_SESSION['change']['tries']--;
+            if (!is_string($token) || !preg_match('/^[0-9]{6}$/D',$token) || !password_verify($token,$change['hash'])) fail(422,'Invalid code');
+            if (!query($db,'UPDATE IGNORE gx_members SET email=? WHERE id=?',[$email,$id])->rowCount()) fail(409,'Email unavailable');
+            $profile['email']=$email;
+            unset($_SESSION['change']);
+        }
+        $weight=array_key_exists('weight_kg',$body)?$body['weight_kg']:$profile['weight_kg'];
         if ($weight==='' || $weight===null) { $weightVal=null; }
         elseif (is_numeric($weight) && (float)$weight>=0.1 && (float)$weight<=500) { $weightVal=round((float)$weight,2); }
         else { fail(400,'Invalid weight'); }

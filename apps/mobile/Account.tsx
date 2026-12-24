@@ -98,7 +98,7 @@ export function AccountSettings({
   userLabel,
   isDemo,
   initialDisplayName,
-  initialWeightKg, initialHeight, prefs, onPreference, timeline, manageTimeline,
+  initialWeightKg, initialPhone, prefs, onPreference, timeline, manageTimeline,
   onSaveProfile,
   onLogout,
 }: {
@@ -106,12 +106,12 @@ export function AccountSettings({
   isDemo: boolean
   initialDisplayName?: string
   initialWeightKg?: string
-  initialHeight?: string
+  initialPhone?: string
   prefs?:import('./hostatom').Profile['prefs']
   onPreference?:(value:NonNullable<import('./hostatom').Profile['prefs']>)=>void
   timeline?:boolean
   manageTimeline?:()=>void
-  onSaveProfile?: (name: string, weightKg: string,heightCm:string) => Promise<void> | void
+  onSaveProfile?: (name: string, weightKg: string,phone:string) => Promise<void> | void
   onLogout: () => void
 }) {
   const allowProcessing=!!timeline, allowLocation=!!prefs?.gps,areaAlerts=!!prefs?.areaAlerts,riskAlerts=!!prefs?.riskAlerts
@@ -120,13 +120,9 @@ export function AccountSettings({
     initialDisplayName || 'ผู้ใช้งาน Airify',
   )
   const [weightKg, setWeightKg] = useState(initialWeightKg ?? '')
-  const [heightCm,setHeightCm]=useState(initialHeight??'')
-  useEffect(()=>{if(!editingProfile){setHeightCm(initialHeight??'');setWeightKg(initialWeightKg??'');setDisplayName(initialDisplayName??'')}},[initialHeight,initialWeightKg,initialDisplayName,editingProfile])
+  const [phone,setPhone]=useState(initialPhone??'')
+  useEffect(()=>{if(!editingProfile){setPhone(initialPhone??'');setWeightKg(initialWeightKg??'');setDisplayName(initialDisplayName??'')}},[initialPhone,initialWeightKg,initialDisplayName,editingProfile])
   const isEmailPrimary = userLabel.includes('@')
-  const [linkedContact, setLinkedContact] = useState('')
-  const [linkingOpen, setLinkingOpen] = useState(false)
-  const [linkDraft, setLinkDraft] = useState('')
-
   return (
     <>
       <View style={s.card}>
@@ -158,46 +154,8 @@ export function AccountSettings({
           <Text style={s.settingLabel}>
             {isEmailPrimary ? 'เบอร์โทรศัพท์' : 'อีเมล'}
           </Text>
-          {linkedContact ? (
-            <View style={s.statusBadge}>
-              <Text style={s.statusBadgeText}>เชื่อมแล้ว · {linkedContact}</Text>
-            </View>
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setLinkingOpen((v) => !v)}
-              style={s.miniBtn}
-            >
-              <Text style={s.miniBtnText}>
-                {isEmailPrimary ? '+ เชื่อมเบอร์โทร' : '+ เชื่อมอีเมล'}
-              </Text>
-            </Pressable>
-          )}
+          <Text style={s.infoValue}>{initialPhone || 'ยังไม่ได้ระบุ'}</Text>
         </View>
-
-        {linkingOpen && !linkedContact ? (
-          <View style={s.inlineForm}>
-            <TextInput
-              placeholder={isEmailPrimary ? 'กรอกเบอร์โทรศัพท์' : 'กรอกอีเมล'}
-              placeholderTextColor="#94a3b8"
-              keyboardType={isEmailPrimary ? 'phone-pad' : 'email-address'}
-              autoCapitalize="none"
-              value={linkDraft}
-              onChangeText={setLinkDraft}
-              style={s.input}
-            />
-            <Action
-              label="บันทึกการเชื่อมต่อ"
-              disabled={!linkDraft.trim()}
-              onPress={() => {
-                setLinkedContact(linkDraft.trim())
-                setLinkDraft('')
-                setLinkingOpen(false)
-              }}
-            />
-          </View>
-        ) : null}
-
         <View style={s.divider} />
 
         <View style={s.infoRow}>
@@ -222,12 +180,12 @@ export function AccountSettings({
               onChangeText={setWeightKg}
               style={s.input}
             />
-            <TextInput placeholder="ส่วนสูง (ซม.)" keyboardType="decimal-pad" style={s.input} value={heightCm} onChangeText={setHeightCm}/>
+            <TextInput placeholder="เบอร์โทรศัพท์สำหรับติดต่อ" keyboardType="phone-pad" style={s.input} value={phone} onChangeText={setPhone}/>
             <Action
               label="บันทึกข้อมูลส่วนตัว"
               disabled={false}
               onPress={async () => {
-                await onSaveProfile?.(displayName.trim(), weightKg.trim(),heightCm.trim())
+                await onSaveProfile?.(displayName.trim(), weightKg.trim(),phone.replace(/[\s()-]/g,''))
                 setEditingProfile(false)
               }}
             />

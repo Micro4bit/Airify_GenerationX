@@ -13,10 +13,6 @@ function syncDaily(\PDO $db, array &$profile, string $action, array $body): void
     $prefs=json_decode($state['prefs']??'{}',true);
     if ($action==='allow') $allowed=true;
     if ($action==='withdraw') { $entries=[]; $allowed=false; }
-    if (in_array($action,['profile','accept'],true) && array_key_exists('height_cm',$body)) {
-        $height=$body['height_cm'];
-        if ($height!==null && (!is_numeric($height)||$height<1||$height>300)) fail(400,'Invalid height');
-    }
     if ($action==='preferences') {
         foreach (['gps','areaAlerts','riskAlerts'] as $k) {
             if (isset($body[$k]) && is_bool($body[$k])) $prefs[$k]=$body[$k];
@@ -46,6 +42,6 @@ function syncDaily(\PDO $db, array &$profile, string $action, array $body): void
     $profile['timeline']=(int)$allowed;
     $profile['entries']=$entries;
     $profile['day']=$day;
-    $profile['height_cm']=$height;
+
     $profile['prefs']=(object)$prefs;
 }

@@ -5,7 +5,7 @@ export type Profile = {
   nickname: string
   terms: number
   weight_kg?: number|string|null
-  height_cm?: number|string|null
+  phone?: string|null
   entries?: import('./Timeline').TimelineEntry[]
   day?: string
   prefs?: {gps?:boolean; areaAlerts?:boolean; riskAlerts?:boolean; area?:string}
@@ -21,8 +21,8 @@ type Request = {
   record: { day:string; start:number;end:number;rate:number;pm25:number }
   remove: {day:string;uid:string}
   preferences: NonNullable<Profile['prefs']>
-  profile: {nickname:string;weight_kg:number|null;height_cm:number|null}
-  accept: { weight_kg:number;height_cm:number|null;version: 1; confirmed: true; nickname: string }
+  profile: {nickname:string;weight_kg:number|null;phone?:string}
+  accept: { weight_kg:number;phone?:string;version: 1; confirmed: true; nickname: string }
   allow: { version: 2; confirmed: true }
   withdraw: { version: 1; confirmed: true }
 }

@@ -1,0 +1,564 @@
+import { validateAreas } from '/areas.js'
+import { annualScenario } from '/dose.js'
+const $ = (id) => document.getElementById(id)
+const form = $('inputs')
+const place = $('place')
+let results = []
+const hour = new Date().getHours()
+$('greeting').textContent = hour < 5 ? 'สวัสดียามดึก' : hour < 12 ? 'สวัสดีตอนเช้า' : hour < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น'
+
+const greeting = $('greeting').textContent
+function showCalculator(open) {
+  if (open && !consentAt) return askPrivacy(true)
+  $('calculator').hidden = !open
+  $('overview').hidden = open
+  $('home-link').setAttribute('aria-current', open ? 'false' : 'page')
+  $('calc-link').setAttribute('aria-current', open ? 'page' : 'false')
+  $('edit').setAttribute('aria-expanded', String(open))
+  if (!open) render()
+  if (open) $('time-error').textContent = ''
+  window.scrollTo(0, 0)
+  const heading = open ? $('calculator').querySelector('h2') : $('overview').querySelector('h1')
+  heading.tabIndex = -1
+  heading.focus({preventScroll:true})
+}
+for (const button of document.querySelectorAll('#home-link,#calc-link,.adjust,.rail .brand')) {
+  button.onclick = event => {
+    event.preventDefault()
+    event.stopPropagation()
+    showCalculator(button.matches('#calc-link,.adjust'))
+  }
+}
+const periods = [
+  {name:'ก่อนเที่ยง', start:0, end:720},
+  {name:'ช่วงบ่าย', start:720, end:1080},
+  {name:'ช่วงเย็น', start:1080, end:1440},
+]
+const today = () => new Date(Date.now()+7*3600000).toISOString().slice(0,10)
+const clock = minutes => String(Math.floor(minutes/60)).padStart(2,'0') + ':' + String(minutes%60).padStart(2,'0')
+let day = today()
+let entries = []
+let selectedPeriod = -1
+async function member(action, fields={}) {
+  const result=await fetch('/api/member/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Airify':'1'},body:JSON.stringify(fields),signal:AbortSignal.timeout(10000)})
+  if (result.status===401) {
+    sessionStorage.removeItem('airify.timeline')
+    sessionStorage.removeItem(bodyKey)
+    location.replace('/login')
+  }
+  if(!result.ok) throw Error('Account unavailable')
+  return result.json()
+}
+const bodyKey = 'airify.measurements'
+function saveBody(prefix) {
+  const weight = $(prefix+'-weight').value
+  const height = $(prefix+'-height').value
+  $('kg').value = $('kg').defaultValue = weight
+  try {
+    if (!weight && !height) sessionStorage.removeItem(bodyKey)
+    else sessionStorage.setItem(bodyKey, JSON.stringify({owner,weight,height}))
+    return true
+  } catch { return false }
+}
+$('body-profile').onsubmit = event => {
+  event.preventDefault()
+  $('account-status').textContent = saveBody('profile') ? 'บันทึกแล้ว' : 'บันทึกไม่ได้'
+}
+const key = 'airify.timeline'
+const version = 1
+let owner
+let termsAt = null
+let consentAt = null
+let pendingCalculator = false
+const dialog = $('privacy')
+const welcomeView = $('welcome-view')
+welcomeView.replaceChildren(...Array.from($('initial-view').options, option => option.cloneNode(true)))
+
+function saveTimeline() {
+  try {
+    if (!termsAt || !consentAt) return sessionStorage.removeItem(key)
+    sessionStorage.setItem(key, JSON.stringify({version,owner,termsAt,consentAt,day,entries}))
+  } catch {}
+}
+
+function askPrivacy(openCalculator = false) {
+  toggleSettings(false)
+  pendingCalculator = openCalculator
+  const basic = !termsAt
+  $('basic').hidden = !basic
+  $('first-weight').disabled = $('first-height').disabled = !basic
+  $('notice').hidden = basic
+  $('terms').required = basic
+  $('terms').checked = $('agree').checked = false
+  $('agree').required = !basic && !consentAt
+  $('opt-in').hidden = !!consentAt
+  welcomeView.value = initialView.value
+  $('privacy-title').textContent = basic ? 'ข้อมูลพื้นฐาน' : consentAt ? 'จัดการข้อมูลไทม์ไลน์' : 'ก่อนบันทึกไทม์ไลน์'
+  $('accept').classList.toggle('withdraw', !!consentAt)
+  $('accept').textContent = basic ? 'ดำเนินการต่อ' : consentAt ? 'ถอนความยินยอมและลบไทม์ไลน์' : 'ยินยอมและกรอกข้อมูล'
+  $('decline').textContent = consentAt ? 'ปิด' : 'ดูอากาศอย่างเดียว'
+  dialog.showModal()
+  dialog.scrollTop = 0
+}
+$('privacy-button').onclick = () => askPrivacy(true)
+dialog.oncancel = e => { if ($('accept').disabled) e.preventDefault() }
+dialog.onclose = () => { $('nickname').value = '' }
+$('decline').onclick = () => {
+  dialog.close()
+  if (!consentAt) setView('station')
+}
+$('setup').onsubmit = async event => {
+  event.preventDefault()
+  $('accept').disabled = $('decline').disabled = true
+  try {
+    const action=!termsAt?'accept':consentAt?'withdraw':'allow'
+    await member(action,{nickname:$('nickname').value.trim(),version:1,confirmed:true})
+    $('policy-error').textContent=''
+  } catch {
+    $('policy-error').textContent='บันทึกไม่ได้ กรุณาตรวจการเชื่อมต่อแล้วลองอีกครั้ง'
+    return
+  } finally {
+    $('accept').disabled = $('decline').disabled = false
+  }
+  dialog.close()
+  if (!termsAt) {
+    $('greeting').textContent = [greeting, $('nickname').value.trim()].join(' ').trim()
+    saveBody('first')
+    termsAt = Date.now()
+    saveTimeline()
+    initialView.value = welcomeView.value
+    initialView.onchange()
+    if (pendingCalculator) askPrivacy(true)
+  } else if (consentAt) {
+    consentAt = null
+    form.reset()
+    resetDay()
+    showCalculator(false)
+    setView('station')
+  } else {
+    consentAt = Date.now()
+    saveTimeline()
+    showCalculator(true)
+  }
+}
+
+function initialize(profile) {
+  owner = profile.id
+  $('greeting').textContent = [greeting,profile.nickname].join(' ').trim()
+  termsAt = profile.terms === 1
+  consentAt = profile.timeline === 1
+  form.reset()
+  try {
+    const measurements = JSON.parse(sessionStorage.getItem(bodyKey))
+    if (measurements?.owner === owner) {
+      $('profile-weight').value = $('first-weight').value = $('kg').value = $('kg').defaultValue = measurements.weight
+      $('profile-height').value = $('first-height').value = measurements.height
+    } else sessionStorage.removeItem(bodyKey)
+    const saved = JSON.parse(sessionStorage.getItem(key))
+    if (saved?.version === version && saved.owner === owner) {
+      if (termsAt && consentAt && saved.day === day && Array.isArray(saved.entries)) {
+        entries = saved.entries.filter(e => e && Number.isInteger(e.start) && Number.isInteger(e.end) &&
+          e.start >= 0 && e.end <= 1440 && e.start < e.end && Number.isFinite(e.rate) &&
+          e.rate > 0 && Number.isFinite(e.pm25) && e.pm25 >= 0)
+      }
+    }
+  } catch {}
+  saveTimeline()
+  renderOverview()
+  const account = location.pathname === '/account'
+  $('account').hidden=!account
+  $('assessment').hidden=account
+  document.querySelector('.rail').hidden=account
+  $('account-description').textContent=profile.email
+  document.body.hidden=false
+  if (!termsAt && !account) askPrivacy()
+}
+function resetDay() {
+  day = today()
+  entries = []
+  selectedPeriod = -1
+  $('start-time').value = ''
+  saveTimeline()
+  renderOverview()
+}
+setInterval(() => { if (today() !== day) resetDay() }, 30000)
+function renderOverview() {
+  const parts = periods.map(period => {
+    let minutes = 0, mass = 0
+    for (const entry of entries) {
+      const overlap = Math.max(0, Math.min(period.end,entry.end) - Math.max(period.start,entry.start))
+      minutes += overlap
+      mass += overlap / 60 * entry.rate * entry.pm25
+    }
+    return {...period, minutes, mass}
+  })
+  $('air-volume').textContent = entries.length ? entries.reduce((n,e) => n + (e.end-e.start)/60*e.rate*1000,0).toLocaleString('th-TH',{maximumFractionDigits:1}) + ' ลิตร' : '—'
+  const sum = parts.reduce((a,b) => a + b.mass, 0)
+  $('ring-mass').textContent = entries.length ? sum.toFixed(1) : '—'
+  $('breath-rate').textContent = 'สัดส่วนฝุ่นที่อาจได้รับในแต่ละช่วงเวลา (µg)'
+  $('entries').replaceChildren(...entries.map(entry => {
+    const row = document.createElement('div')
+    const remove = document.createElement('button')
+    remove.type = 'button'
+    remove.textContent = 'ลบ'
+    const range = clock(entry.start)+'–'+clock(entry.end)
+    remove.setAttribute('aria-label', 'ลบช่วง '+range)
+    remove.onclick = () => {
+      entries = entries.filter(item => item !== entry)
+      selectedPeriod = -1
+      saveTimeline()
+      renderOverview()
+    }
+    const info = document.createElement('span')
+    info.textContent = range+' น. · '+((entry.end-entry.start)/60*entry.rate*entry.pm25).toFixed(2)+' µg'
+    const note = document.createElement('small')
+    note.textContent = entry.pm25.toFixed(2)+' µg/m³ · '+entry.rate+' ม³/ชม.'
+    info.append(note)
+    row.append(info,remove)
+    return row
+  }))
+  if (!entries.length) $('entries').textContent = 'ยังไม่มีช่วงเวลาที่บันทึก'
+  const rings = $('exposure-rings')
+  rings.replaceChildren()
+  const ringDefs = [
+    {
+      radius: 74,
+      stroke: 'url(#ring-grad-inner)',
+      color: '#2563eb',
+      progress: sum ? parts[0].mass/sum : 0,
+      iconX: 97.7,
+      iconY: 182.3,
+      // Wind / breath icon
+      icon: '<path d="M-3.2 -1.2h4.2a1.2 1.2 0 1 0 -1.2 -1.2M-3.2 1h5.4a1.2 1.2 0 1 1 -1.2 1.2" stroke-width="1.35"/>',
+    },
+    {
+      radius: 93,
+      stroke: 'url(#ring-grad-mid)',
+      color: '#f59e0b',
+      progress: sum ? parts[1].mass/sum : 0,
+      iconX: 84.2,
+      iconY: 195.8,
+      // Activity / lung pulse icon
+      icon: '<path d="M-4 0h1.6l1.1 -2.8l1.6 5.6l1.1 -2.8h2.6" stroke-width="1.35"/>',
+    },
+    {
+      radius: 112,
+      stroke: 'url(#ring-grad-outer)',
+      color: '#ef4444',
+      progress: sum ? parts[2].mass/sum : 0,
+      iconX: 70.8,
+      iconY: 209.2,
+      // Flame icon (matching Ref)
+      icon: '<path d="M0 -3.6C1.6 -1.8 2.8 -0.4 2.8 1.2a2.8 2.8 0 0 1 -5.6 0c0 -1.3 0.7 -2.3 1.4 -3.1c0.1 1 0.8 1.3 1.1 0.4C-0.3 -2.2 -0.2 -3 0 -3.6z" fill="#fff" stroke="none"/>',
+    },
+  ]
+  const iconsLayer = $('ring-icons')
+  if (iconsLayer) iconsLayer.replaceChildren()
+  for (const def of ringDefs) {
+    const track = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
+    track.setAttribute('r', def.radius)
+    track.setAttribute('pathLength', '100')
+    track.setAttribute('stroke-dasharray', '75 100')
+    track.setAttribute('stroke', '#eff2f7')
+    rings.append(track)
+    if (entries.length && def.progress > 0) {
+      const fill = track.cloneNode()
+      fill.setAttribute('stroke', def.stroke)
+      fill.setAttribute('stroke-dasharray', (75 * def.progress) + ' 100')
+      rings.append(fill)
+      if (iconsLayer) {
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+        g.setAttribute('transform', `translate(${def.iconX} ${def.iconY})`)
+        g.innerHTML = def.icon
+        iconsLayer.append(g)
+      }
+    }
+  }
+  const metrics = parts.map((part,i)=>({label:part.name,value:part.minutes ? part.mass.toFixed(2) : '—',color:ringDefs[i].color}))
+  $('area-bars').replaceChildren(...metrics.map(m => {
+    const item = document.createElement('div')
+    item.className = 'ring-stat'
+    item.style.setProperty('--ring-color', m.color)
+    const label = document.createElement('span')
+    label.className = 'ring-stat-label'
+    label.textContent = m.label
+    const val = document.createElement('b')
+    val.textContent = m.value
+    item.append(label, val)
+    return item
+  }))
+}
+function render() {
+  const r = results[place.selectedIndex]
+  const ready = freshHour(last) && r?.status === 'ok' && Number.isFinite(r.pm25)
+  form.querySelector('button').disabled = !ready
+  $('scenario').textContent = ''
+  $('result').textContent = '—'
+  $('summary').textContent = ready ? r.name + ' · PM2.5 ' + r.pm25.toFixed(2) + ' µg/m³' : 'ยังไม่มีข้อมูลสำหรับพื้นที่นี้'
+  renderOverview()
+  if (!ready || !form.checkValidity()) return
+  const value = annualScenario(
+    r.pm25,
+    $('rate').valueAsNumber,
+    $('hours').valueAsNumber,
+    $('kg').valueAsNumber,
+  )
+  $('scenario').textContent =
+    $('kg').value +
+    ' กก. · ' +
+    $('hours').value +
+    ' ชม./วัน · ' +
+    $('rate').value +
+    ' ม³/ชม.'
+  $('result').textContent = value.toFixed(3)
+
+  $('summary').textContent = r.name + ' · PM2.5 ' + r.pm25.toFixed(2) + ' µg/m³'
+}
+form.oninput = () => {
+  $('time-error').textContent = ''
+  $('scenario').textContent = ''
+  $('result').textContent = '—'
+  $('scenario').textContent = 'กดคำนวณเพื่ออัปเดตผล'
+}
+place.onchange = render
+form.onsubmit = async (e) => {
+  e.preventDefault()
+  try {
+    const current=await member('session')
+    if(current.id!==owner || !current.timeline) { location.reload();return }
+  } catch { $('time-error').textContent='ตรวจสอบบัญชีไม่ได้';return }
+  if (!consentAt) return askPrivacy(true)
+  if (today() !== day) return resetDay()
+  const area = results[place.selectedIndex]
+  if(!freshHour(last)) { render(); load(); return }
+  if (area?.status !== 'ok' || !form.checkValidity()) return
+  const start = $('start-time').valueAsNumber / 60000
+  const end = start + Math.round($('hours').valueAsNumber * 60)
+  if (end <= start || end > 1440) {
+    $('time-error').textContent = 'กรุณาเลือกช่วงเวลาที่สิ้นสุดภายในวันนี้'
+    return
+  }
+  if (entries.some(entry => start < entry.end && end > entry.start)) {
+    $('time-error').textContent = 'เวลาซ้อนกับรายการเดิม กรุณาเปลี่ยนเวลาหรือลบรายการเดิม'
+    return
+  }
+  entries.push({start,end,rate:$('rate').valueAsNumber,pm25:area.pm25})
+  entries.sort((a,b) => a.start - b.start)
+  selectedPeriod = -1
+  saveTimeline()
+  $('start-time').value = ''
+  setView("estimate")
+  showCalculator(false)
+}
+$('edit').onclick = () => {
+  const expanded = $('edit').getAttribute('aria-expanded') === 'true'
+  $('edit').setAttribute('aria-expanded', String(!expanded))
+}
+document.addEventListener('airify:account-cleared', () => {
+  owner = ''
+  $('greeting').textContent = greeting
+  termsAt = consentAt = null
+  dialog.close()
+  showCalculator(false)
+  resetDay()
+  form.reset()
+  place.selectedIndex = 0
+  $('edit').setAttribute('aria-expanded', 'false')
+  render()
+})
+function freshHour(iso) {
+  const age=Date.now()-Date.parse(iso)
+  return age>=0 && age<7200000
+}
+let last
+let loadingSnapshot = false
+async function load() {
+  if (loadingSnapshot) return
+  loadingSnapshot = true
+  try {
+    const res = await fetch('/api/v2/areas?source=air4thai', {
+      credentials: 'omit',
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!res.ok) throw Error()
+    const data = validateAreas(await res.json())
+    if (data.source!=='air4thai' || !freshHour(data.observedAt)) throw Error()
+    const statusEl = $('status')
+    if (statusEl) {
+      statusEl.textContent = new Date(data.observedAt).toLocaleString('th-TH', {dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Bangkok'})
+    }
+    if (last === data.observedAt) return
+    last = data.observedAt
+    results = data.results.filter(row=>row.status==="ok")
+    const id = place.value || 'bkk-E6'
+    const previous = place.value
+    place.replaceChildren(
+      ...results.map((r) => new Option(r.name+" · "+r.lat.toFixed(3)+", "+r.lon.toFixed(3), r.id, false, r.id === id)),
+    )
+    if (previous && previous!==place.value) place.selectedIndex=-1
+    render()
+  } catch {
+    const statusEl = $('status')
+    if (statusEl) {
+      statusEl.textContent = last
+        ? 'อัปเดตไม่ได้ · รอบล่าสุด ' + last
+        : 'ยังโหลดข้อมูลไม่ได้'
+    }
+  } finally {
+    loadingSnapshot = false
+  }
+}
+load()
+// Keep the one-hour schedule independent of visits. Refresh on foreground too.
+function schedule() {
+  const hour = 3600000
+  const delay = hour - (Date.now() % hour) + Math.random() * 30000
+  setTimeout(() => {
+    if (!document.hidden) load()
+    schedule()
+  }, delay)
+}
+schedule()
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) load()
+})
+if ($('reload')) $('reload').onclick = load
+
+// PM2.5 only, in µg/m³, from the current Air4Thai AQILast station report.
+// Never classify the calculator's single-hour examples or a personal dose.
+const bands = [
+  [15, 'ดีมาก', '#229aff', '#dff2ff', '0–15.0', 'M-27 13Q-22 23 -17 13Z'],
+  [25, 'ดี', '#14b78b', '#d5f9ec', '15.1–25.0', 'M-26 14Q-22 20 -18 14'],
+  [37.5, 'ปานกลาง', '#f7bf27', '#fff2bb', '25.1–37.5', 'M-26 16H-18'],
+  [75, 'เริ่มมีผลกระทบต่อสุขภาพ', '#ff882f', '#ffe6cd', '37.6–75.0', 'M-27 18Q-22 11 -17 18'],
+  [Infinity, 'มีผลกระทบต่อสุขภาพ', '#ec4156', '#ffdee4', '75.1 ขึ้นไป', 'M-27 19Q-22 8 -17 19Z'],
+]
+const stationSelect = $('station-select')
+let report
+let stationId = 'bkp114t'
+try { stationId = localStorage.getItem('airify.station') || stationId } catch {}
+function setView(view) {
+  $('overview').dataset.view = view
+  showStation()
+  for (const id of ['station','estimate']) $(id+'-tab').setAttribute('aria-pressed',String(view === id))
+}
+$('station-tab').onclick = () => setView('station')
+$('estimate-tab').onclick = () => setView('estimate')
+stationSelect.onchange = () => {
+  stationId = stationSelect.value
+  try { localStorage.setItem('airify.station',stationId) } catch {}
+  showStation()
+}
+function showStation() {
+  const station = report?.readings.find(s => s.id === stationId)
+  const age = Date.now() - report?.time
+  const fresh = age >= 0 && age < 2 * 3600000
+  const valid = $('overview').dataset.view === 'station' && fresh && Number.isFinite(station?.value) && station.value >= 0
+  const level = valid ? bands.findIndex(([limit]) => station.value <= limit) : -1
+  const [,label,color,soft,,mouth] = bands[level] || [0,'ไม่มีข้อมูลล่าสุด','#98a4b4','#edf1f5',null,'M-26 16H-18']
+  $('overview').style.setProperty('--air-soft',soft)
+  $('lung-art').style.filter = valid || $('overview').dataset.view === 'estimate' ? '' : 'grayscale(1)'
+  $('air-label').textContent = label
+  $('air-number').textContent = valid ? station.value.toFixed(1) : '—'
+  $('station-time').textContent = report ? (fresh ? 'ข้อมูล ณ ' : 'ข้อมูลเก่า · ') +
+    new Date(report.time).toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Bangkok'}) + ' น.' : 'โหลดข้อมูล Air4Thai ไม่ได้'
+  const stops = document.querySelectorAll('#pink-lobe stop')
+  stops[0].setAttribute('stop-color',soft)
+  stops[1].setAttribute('stop-color',color)
+  $('mouth').setAttribute('d',mouth)
+  $('spark').style.display = level === 0 ? '' : 'none'
+  $('eyes').setAttribute('transform',level === 4 ? 'translate(0 5) scale(1 .3)' : 'scale(1)')
+  const mood = $('lung-mood')
+  mood.setAttribute('d',level < 3 ? '' : level === 3 ? 'M-49 0h-8m106 0h8' : 'M-49 0h-9m7 -10l-7 -4M49 0h9m-7 -10l7 -4')
+  mood.setAttribute('stroke',color)
+  const gauge = $('air-gauge')
+  gauge.replaceChildren()
+  $('air-scale').replaceChildren(...bands.map(([,name,paint,,range],index) => {
+    const arc = document.createElementNS(gauge.namespaceURI,'circle')
+    arc.setAttribute('r',122)
+    arc.setAttribute('pathLength',100)
+    arc.setAttribute('stroke-dasharray','12 88')
+    arc.setAttribute('stroke-width',index === level ? 20 : 13)
+    arc.setAttribute('stroke',paint)
+    arc.setAttribute('opacity',level === index ? 1 : .32)
+    arc.setAttribute('transform','rotate('+(index*54+5.4)+')')
+    gauge.append(arc)
+    const row = document.createElement('div')
+    row.setAttribute('aria-current',String(index === level))
+    const dot = document.createElement('i')
+    dot.style.background = paint
+    const limits = document.createElement('b')
+    limits.textContent = range
+    row.append(dot,name,limits)
+    return row
+  }))
+}
+async function loadStations() {
+  try {
+    const response = await fetch('/data/air-stations.json',{cache:'no-store', signal:AbortSignal.timeout(8000)})
+    if (!response.ok) throw Error()
+    const data = await response.json()
+    if (!Number.isFinite(data.time) || !data.readings?.length) throw Error()
+    if(!report && !data.readings.some(s=>s.id===stationId)) stationId=data.readings[0].id
+    const options = data.readings.map(s => new Option(s.area + ' · ' + s.id, s.id))
+    if (!data.readings.some(s => s.id === stationId)) options.unshift(new Option('สถานีเดิมไม่มีข้อมูล · เลือกสถานี',stationId))
+    stationSelect.replaceChildren(...options)
+    stationSelect.value = stationId
+    stationSelect.disabled = false
+    report = data
+  } catch {
+    if (!report) stationSelect.replaceChildren(new Option('ยังไม่มีข้อมูลสถานี',''))
+  }
+  showStation()
+}
+loadStations()
+setInterval(loadStations, 300000)
+document.addEventListener('visibilitychange', () => {if (!document.hidden) loadStations()})
+
+const settings = $('settings-button')
+const menu = $('settings-menu')
+const initialView = $('initial-view')
+function toggleSettings(open) {
+  settings.setAttribute('aria-expanded', String(open))
+  menu.hidden = !open
+}
+settings.onclick = () => toggleSettings(menu.hidden)
+$('account-link').addEventListener('click', () => toggleSettings(false))
+document.addEventListener('pointerdown', event => {
+  if (!event.target.closest('.preferences')) toggleSettings(false)
+})
+document.addEventListener('focusin', event => {
+  if (!event.target.closest('.preferences')) toggleSettings(false)
+})
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !menu.hidden) {
+    toggleSettings(false)
+    settings.focus()
+  }
+})
+try {
+  if (localStorage.getItem('airify.initialView') === 'estimate') {
+    initialView.value = 'estimate'
+    setView('estimate')
+  }
+} catch {}
+initialView.onchange = () => {
+  try { localStorage.setItem('airify.initialView', initialView.value) } catch {}
+  toggleSettings(false)
+  showCalculator(false)
+  setView(initialView.value)
+}
+
+$('logout').onclick=async()=>{
+  try {
+    await member('logout')
+    sessionStorage.removeItem(key)
+    sessionStorage.removeItem(bodyKey)
+    location.replace('/')
+  } catch { $('account-error').textContent='ออกจากระบบไม่สำเร็จ กรุณาลองใหม่' }
+}
+window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()})
+member('session').then(initialize).catch(()=>{
+  document.body.hidden=false
+  document.body.replaceChildren('เชื่อมต่อบัญชีไม่ได้ กรุณาโหลดหน้าใหม่')
+})

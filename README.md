@@ -1,3 +1,9 @@
+# Airify · HostAtom
+
+The public site uses `apps/landing` for /, /login and /signup and `apps/dashboard` for /health and /account. Run `npm ci` then `npm run build:hostatom` into a new release directory. The PHP entry point is public/index.php. The separate Node service provides prepared CoreEngine snapshots. The older Horizon UI below is retained for compatibility with the Node service.
+
+Keep the MariaDB configuration file .airify-gx-db.php in the private parent of the release folder, outside Git and the document root. It returns an array with host, db, user and password. Run PHP CLI install.php once for each database and sync.php on the existing schedule. Verify healthz, the station cache and email delivery. Use PHP 8.4 with pdo_mysql, curl and mail. Registration requires email OTP. Session cookies require HTTPS. Timeline values stay in session storage. Consent and withdrawal events are stored per account.
+
 # Airify GenerationX · เว็บ 0.9 · Horizon
 
 [คู่มือตั้งค่า Google, SMS และโฮสต์](docs/WEB-08-SETUP-TH.md) · [เส้นทางผู้ใช้](docs/USER-JOURNEY.md) · [หลักการคำนวณ](docs/BASELINE.md)

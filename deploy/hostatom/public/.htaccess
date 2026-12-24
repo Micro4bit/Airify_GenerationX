@@ -1,6 +1,7 @@
 DirectoryIndex index.php
 RewriteEngine On
-RewriteRule ^(?:api/.*|healthz|engine|health|account|login|signup|forgot-password|reset-password|auth/(?:confirm|recovery|callback)|index\.html)/?$ index.php [END]
+RewriteRule ^(?:account|auth-client|auth-storage|auth-callback|trial|horizon)\.js$ - [G]
+RewriteRule ^(?:api/.*|data/air-stations\.json|dashboard|healthz|engine|health|account|login|signup|forgot-password|reset-password|auth/(?:confirm|recovery|callback)|index\.html)/?$ index.php [END]
 
 <IfModule mod_deflate.c>
   AddOutputFilterByType DEFLATE application/json

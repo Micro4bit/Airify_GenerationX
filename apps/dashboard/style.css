@@ -1,0 +1,292 @@
+:root {
+  --primary: #533afd;
+  --pressed: #4032c8;
+  --focus: #5452fbbf;
+  --soft: #d6d9fc;
+  --ink: #061b31;
+  --body: #3c4f69;
+  --secondary: #50617a;
+  --line: #e5edf5;
+  --surface: #fff;
+  --wash: #f8fafd;
+  font:
+    400 16px/1.5 sohne-var,
+    'SF Pro Display',
+    system-ui,
+    sans-serif;
+  color: var(--body);
+  background: var(--surface);
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+p,
+dl,
+dd {
+  margin: 0;
+}
+header,
+main {
+  max-width: 1160px;
+  padding: 0 36px;
+  margin: auto;
+}
+header,
+.row,
+dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+header {
+  height: 76px;
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 500;
+}
+.brand:before {
+  content: '';
+  width: 25px;
+  height: 23px;
+  background: var(--primary);
+  clip-path: polygon(50% 0, 100% 100%, 67% 100%, 50% 64%, 32% 100%, 0 100%);
+}
+.badge {
+  font-size: 14px;
+  color: var(--pressed);
+  background: var(--wash);
+  border: 1px solid var(--soft);
+  padding: 4px 12px;
+  border-radius: 99px;
+}
+main {
+  padding-block: 42px;
+}
+h1,
+h2,
+dd,
+output {
+  color: var(--ink);
+  font-weight: 400;
+}
+h1 {
+  font-size: clamp(30px, 4vw, 44px);
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  margin: 6px 0 14px;
+}
+h2 {
+  font-size: 22px;
+  margin-bottom: 16px;
+}
+small,
+.meta,
+label,
+dt {
+  font-size: 14px;
+  color: var(--secondary);
+}
+.kicker {
+  color: var(--primary);
+  font-weight: 500;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 24px;
+  margin-top: 28px;
+}
+section {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 24px;
+  min-width: 0;
+}
+.tinted {
+  background: var(--wash);
+}
+select,
+button,
+input {
+  font: inherit;
+  border-radius: 4px;
+  color: var(--ink);
+  border: 1px solid var(--soft);
+  background: var(--surface);
+  padding: 0 14px;
+  min-height: 48px;
+  width: 100%;
+}
+select,
+button {
+  cursor: pointer;
+}
+select,
+input {
+  margin: 6px 0 16px;
+}
+label {
+  display: block;
+}
+button {
+  background: var(--primary);
+  color: var(--surface);
+  border: none;
+  padding: 0 24px;
+  font-size: 16px;
+}
+button:hover {
+  background: var(--pressed);
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+dl > div {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+dd {
+  font-variant-numeric: tabular-nums;
+}
+output {
+  display: block;
+  font-size: 56px;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin: 14px 0;
+  color: var(--primary);
+}
+svg {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+}
+#detail,
+.note {
+  margin: 18px 0;
+}
+#status {
+  min-height: 22px;
+}
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: center;
+  font-size: 14px;
+  margin-top: 14px;
+}
+.key span:first-child {
+  color: var(--primary);
+}
+.user {
+  max-width: 960px;
+}
+.user .grid {
+  grid-template-columns: 1fr 1fr;
+}
+@media (max-width: 760px) {
+  header,
+  main {
+    padding-inline: 16px;
+  }
+  header {
+    height: 66px;
+  }
+  main {
+    padding-block: 24px;
+  }
+  .grid,
+  .user .grid {
+    grid-template-columns: 1fr;
+  }
+  section {
+    padding: 16px;
+  }
+  .brand {
+    font-size: 16px;
+  }
+  .badge {
+    font-size: 12px;
+  }
+}
+
+#summary {
+  margin: 0 0 22px;
+  color: var(--pressed);
+  font-size: 18px;
+}
+#edit {
+  display: none;
+}
+.freshness {
+  display: flex;
+  align-items: center;
+  gap: 4px 16px;
+  flex-wrap: wrap;
+}
+#reload {
+  background: transparent;
+  color: var(--pressed);
+  padding: 0;
+  width: auto;
+  min-height: 40px;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.user #result {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .user .grid {
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .user .tinted {
+    grid-row: 1;
+  }
+  #edit {
+    display: block;
+  }
+  #edit[aria-expanded='false'] + form {
+    display: none;
+  }
+  #edit[aria-expanded='true'] {
+    margin-bottom: 16px;
+    background: var(--wash);
+    color: var(--pressed);
+    border: 1px solid var(--soft);
+  }
+  #edit[aria-expanded='true']::after {
+    content: '  −';
+  }
+  .user input,
+  .user select {
+    font-size: 16px;
+  }
+  .user .parameters {
+    border: none;
+    padding: 0;
+  }
+  .user .parameters h2 {
+    display: none;
+  }
+}

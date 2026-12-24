@@ -1,0 +1,86 @@
+.user .brand {
+  text-decoration: none;
+}
+.user-nav {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.user-nav a,
+.account-link {
+  color: var(--pressed);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-underline-offset: 4px;
+}
+#account-link {
+  padding-inline: 8px;
+}
+#account {
+  max-width: 540px;
+}
+.account-panel {
+  background: var(--wash);
+  padding: clamp(16px, 5vw, 36px);
+}
+.account-panel h1 {
+  font-size: clamp(26px, 5vw, 32px);
+  margin-top: 0;
+}
+#account-description,
+#account-controls form {
+  margin-bottom: 16px;
+}
+.account-panel input {
+  font-size: 16px;
+}
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+}
+.account-panel button[type='button'] {
+  margin-top: 8px;
+  background: var(--surface);
+  color: var(--pressed);
+  border: 1px solid var(--soft);
+}
+#account-status:not(:empty),
+#account-error:not(:empty) {
+  margin-block: 12px;
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: var(--surface);
+}
+#account-error {
+  color: #9b2033;
+  overflow-wrap: anywhere;
+}
+#account-flash:not(:empty) {
+  margin: 12px auto;
+  padding-inline: 16px;
+}
+@media (min-width: 761px) {
+  #assessment .parameters {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  #assessment .tinted {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+/* Airify web */
+body {
+  --primary: #192437;
+  --pressed: #30435a;
+  --soft: #c9f3e7;
+  --wash: #f4f8fb;
+  font-family: system-ui, sans-serif;
+}
+.user button, .user .badge { border-radius: 40px; }
+.user .tinted { background: #edf8ff; border-radius: 28px; }
+.user input, .user select { border-radius: 12px; }
+.user .brand { color: #152133; font-weight: 800; }

@@ -1,0 +1,57 @@
+.lucide {vertical-align:middle;flex:none}
+.input-list b svg,.places b svg,.progress-list b svg {display:block}
+.area-grid button span:first-child {color:#087acc;display:grid;place-items:center}
+.area-grid button svg {width:20px;height:20px}
+.cloud-guard>svg {position:absolute;top:6%;color:#ffbf44;left:5%}
+.cloud-guard>svg:last-child {left:88%;color:#10bb99}
+.cloud-guard .guard-shield {left:60%;top:49%;fill:#00b98c;color:white;rotate:10deg}
+.journey>.story {--accent:#087acc;padding-block:52px}
+.journey>.story:nth-child(3) {--accent:#b55807}
+.journey>.story:nth-child(4) {--accent:#007e66}
+.journey>.story:nth-child(5) {--accent:#cc3b54}
+.topic {display:inline-flex;align-items:center;gap:7px;color:var(--accent);margin-bottom:16px;font-size:15px}
+.story .art:has(.handset) {
+  height:346px;place-items:start center;background:color-mix(in srgb,var(--accent) 6%,white);
+}
+.art .handset {width:min(88%,248px);margin-top:32px}
+.dial-icon {display:block;color:var(--accent);margin:24px auto 14px}
+.art .dial {display:block;width:100%;padding:8px;background:transparent;box-shadow:none}
+.art .dial input {accent-color:var(--accent);width:100%}
+.art .dial strong {font-size:30px}
+.art .dial small {display:block}
+.method-flow {display:grid;grid-template-columns:40% 1fr;gap:9%;align-items:start;width:min(920px,90%);margin:50px auto}
+.method-flow>h2 {text-align:left;line-height:1.4;margin:0}
+.method-flow p {text-align:left;font-size:17px;line-height:1.8;color:#526175;margin:0}
+.method-flow p+p {margin-top:14px}
+
+#top #faq {display:grid;grid-template-columns:40% 1fr;max-width:920px;gap:6%;text-align:left;margin:76px auto}
+#faq summary {display:flex;align-items:center;gap:10px;list-style:none}
+#faq summary::-webkit-details-marker {display:none}
+#faq summary svg {color:#e65332}
+#faq details[open] svg {rotate:45deg}
+#faq details p {margin:12px 0 0 28px;font-size:15px}
+@media(max-width:760px) {
+  .method-flow,#top #faq {display:block}
+  .method-flow>h2 {text-align:center;margin-bottom:20px}
+  .journey>.story {padding-block:26px}
+  .journey>.story .art {order:0}
+  .journey .art .handset {margin-top:24px}
+  .topic {margin-bottom:8px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .arrived:is(.feature,.preview-phone,.total,.closing),
+  .story.arrived .art>*,.privacy.arrived .cloud-guard,.arrived .progress-list>div {
+    animation:air-rise .65s cubic-bezier(.2,.7,.25,1) backwards;
+  }
+  .arrived:is(.feature,.preview-phone):nth-child(2),.arrived .progress-list>div:nth-child(2) {animation-delay:.09s}
+  .arrived:is(.feature,.preview-phone):nth-child(3),.arrived .progress-list>div:nth-child(3) {animation-delay:.18s}
+  .arrived .bars i {transform-origin:left;animation:air-grow .85s ease-out backwards}
+  .arrived .places b {animation:air-pop .6s ease-out backwards}
+  .arrived .places b:nth-child(2) {animation-delay:.13s}
+  .arrived .places b:nth-child(3) {animation-delay:.26s}
+  .arrived .stations span {animation:air-pop .7s .22s backwards}
+  #faq summary svg {transition:rotate .2s}
+}
+@keyframes air-rise {from {opacity:0;transform:translateY(24px)}}
+@keyframes air-grow {from {transform:scaleX(0)}}
+@keyframes air-pop {from {transform:scale(.65)} 65% {transform:scale(1.05)}}

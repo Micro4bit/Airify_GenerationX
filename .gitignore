@@ -10,3 +10,5 @@ dist/
 *.p8
 *.p12
 *.mobileprovision
+
+.airify-gx-db.php

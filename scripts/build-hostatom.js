@@ -1,3 +1,6 @@
+import { execFileSync } from 'node:child_process'
+import { rootCertificates } from 'node:tls'
+import { cpSync, writeFileSync, readFileSync } from 'node:fs'
 import {
   mkdirSync,
   copyFileSync,
@@ -13,6 +16,7 @@ export function packageSite(folder) {
   mkdirSync(join(out, 'public'), { recursive: true })
   const copy = (src, dest) => copyFileSync(src, join(out, dest))
   for (const file of [
+    'member.php', 'schema.sql', 'install.php','stations.php',
     'gateway.php',
     'sync.php',
     'public/.htaccess',
@@ -20,36 +24,22 @@ export function packageSite(folder) {
     'public/service-worker.js',
   ])
     copy('deploy/hostatom/' + file, file)
-  for (const file of ['leaflet.js', 'leaflet.css'])
-    copy('node_modules/leaflet/dist/' + file, 'public/' + file)
-  copy('node_modules/leaflet/LICENSE', 'public/leaflet-LICENSE.txt')
-  copy('apps/user/index.html', 'web.html')
-  copy('node_modules/@supabase/supabase-js/dist/umd/supabase.js','public/supabase.js')
-  copy('node_modules/@supabase/supabase-js/LICENSE','public/supabase-LICENSE.txt')
-  copy('node_modules/geographiclib-geodesic/geographiclib-geodesic.min.js','public/geographiclib.js')
-  copy('node_modules/geographiclib-geodesic/LICENSE.txt','public/geographiclib-LICENSE.txt')
-  for (const file of ['app.js', 'account.js', 'account.css', 'horizon.css', 'horizon.js'])
-    copy('apps/user/' + file, 'public/' + file)
-  for (const file of [
-    'areas.js',
-    'basemap.js',
-    'metro.js',
-    'thailand.js',
-    'dose.js',
-    'snapshot.js',
-    'auth-client.js',
-    'auth-storage.js',
-    'auth-callback.js',
-    'style.css',
-  ])
-    copy('apps/shared/' + file, 'public/' + file)
+  writeFileSync(join(out,'air4thai-ca.pem'), rootCertificates.join('\n')+'\n'+readFileSync('engine/air4thai-intermediates.pem','utf8'))
+  execFileSync('npm',['run','build:landing'])
+  cpSync('apps/landing/dist/assets',join(out,'public/assets'),{recursive:true})
+  copy('apps/landing/dist/index.html','web.html')
+  copy('apps/dashboard/index.html','dashboard.html')
+  for (const file of ['app.js','dashboard.css','account.css','style.css'])
+    copy('apps/dashboard/'+file,'public/'+file)
+  for (const file of ['areas.js','snapshot.js','dose.js'])
+    copy('apps/shared/'+file,'public/'+file)
 
 }
 if (
   process.argv[1] &&
   pathToFileURL(process.argv[1]).href === import.meta.url
 ) {
-  const out = process.argv[2] || 'dist/airify-gx-09'
+  const out = process.argv[2] || 'dist/airify-gx-10'
   packageSite(out)
   console.log('HostAtom package created in', out)
 }

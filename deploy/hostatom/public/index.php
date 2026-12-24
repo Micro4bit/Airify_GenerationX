@@ -10,12 +10,7 @@ header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
 header('X-Robots-Tag: noindex, nofollow');
 header('Referrer-Policy: no-referrer');
-$authUrl = rtrim(trim((string)getenv('SUPABASE_URL')), '/');
-$publicKey = trim((string)getenv('SUPABASE_PUBLISHABLE_KEY'));
-$readyAuth = preg_match('~^https://[a-z0-9-]+\.supabase\.co$~D',$authUrl) === 1
-    && preg_match('/^sb_publishable_[a-zA-Z0-9_-]+$/D',$publicKey) === 1;
-$connect = $readyAuth ? $authUrl : '';
-header("Content-Security-Policy: default-src 'self'; img-src 'self' https://tile.openstreetmap.org; connect-src 'self' $connect; style-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; connect-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
 header('Content-Type: application/json; charset=utf-8');
 header('Permissions-Policy: geolocation=(self)');
 
@@ -50,28 +45,34 @@ try {
         header('Location: ' . SITE . '/', true, 302);
         exit;
     }
+    if (preg_match('~^/api/member/(signup|resend|verify|login|logout|session|accept|allow|withdraw)$~D',$path,$matches)) {
+        require dirname(__DIR__).'/member.php';
+        member($matches[1]);
+    }
     if (!in_array($method, ['GET','HEAD'], true)) fail(405, 'Method not allowed');
     if ($path === '/engine' || $path === '/engine/') {
         header('Location: ' . ENGINE . '/engine/', true, 302);
         exit;
     }
-    if (in_array($path, ['/','/index.html','/index.php','/login','/signup','/account','/health',
-        '/forgot-password','/reset-password','/auth/callback','/auth/confirm','/auth/recovery'], true)) {
-        header('Referrer-Policy: strict-origin-when-cross-origin');
+    if (in_array($path, ['/','/index.html','/index.php','/login','/signup','/account','/health','/dashboard'],true)) {
         header('Content-Type: text/html; charset=utf-8');
-        readfile(dirname(__DIR__) . '/web.html');
+        readfile(dirname(__DIR__).(in_array($path,['/account','/health','/dashboard'],true)?'/dashboard.html':'/web.html'));
         exit;
     }
-    if ($path === '/api/v1/auth/config') {
-        reply(200, ['mode'=>'supabase','configured'=>$readyAuth,
-            'supabaseUrl'=>$readyAuth ? $authUrl : null, 'supabaseAnonKey'=>$readyAuth ? $publicKey : null]);
+    if ($path==='/data/air-stations.json') {
+        $raw=file_get_contents(dirname(__DIR__).'/state/stations.json');
+        $age=time()-intdiv(json_decode($raw,true)['time'],1000);
+        if ($age<0 || $age>=MAX_AGE) fail(503,'No fresh stations');
+        serveSnapshot($raw,MAX_AGE-$age);
     }
     [$timestamp, $current] = savedHour(CACHE);
     $age = time() - $timestamp;
     $fresh = $timestamp > 0 && $age >= 0 && $age < MAX_AGE;
     if ($path === '/healthz') {
-        $ready = $fresh && extension_loaded('curl');
-        reply($ready ? 200 : 503, ['ok'=>$ready, 'snapshotReady'=>$fresh, 'host'=>'hostatom', 'version'=>'0.9.0','authConfigured'=>$readyAuth]);
+        require dirname(__DIR__).'/member.php';
+        $readyAuth=database()->query('SELECT 1 FROM gx_members LIMIT 0')!==false;
+        $ready = $fresh && extension_loaded('curl') && $readyAuth;
+        reply($ready ? 200 : 503, ['ok'=>$ready, 'snapshotReady'=>$fresh, 'host'=>'hostatom', 'version'=>'1.0.0','authConfigured'=>$readyAuth]);
     }
     if ($path === '/api/v2/status') {
         reply(200, ['enabled'=>true, 'observedAt'=>$fresh ? gmdate('Y-m-d\TH:00:00.000\Z', $timestamp) : null]);

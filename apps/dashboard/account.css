@@ -84,3 +84,38 @@ body {
 .user .tinted { background: #edf8ff; border-radius: 28px; }
 .user input, .user select { border-radius: 12px; }
 .user .brand { color: #152133; font-weight: 800; }
+
+/* Match Airify mobile app account UI */
+body:has(#account:not([hidden])){background:#f3f5fa}
+#account{padding:28px 16px;min-height:100dvh;display:grid;place-items:center}
+#account .account-panel{
+  width:min(420px,100%);background:#ffffff;border:0;border-radius:24px;
+  padding:26px 22px;box-shadow:0 8px 28px rgba(32,44,82,.07);
+}
+#account h1{font-size:22px;font-weight:700;color:#172233;margin:0 0 6px}
+#account #account-description{font-size:14px;color:#59697d;margin:0 0 18px}
+#account #body-profile{margin:0 0 12px;display:grid;gap:10px}
+#account #body-profile label{font-size:14px;font-weight:600;color:#465568}
+#account #body-profile input{
+  height:46px;padding:0 14px;border:1px solid #e2e8f0;border-radius:12px;
+  background:#f6f7f9;color:#172233;font-size:15px;font-weight:500;
+}
+#account #body-profile input:focus{outline:none;border:2px solid #5334da;background:#fff}
+#account #body-profile p{font-size:13px;color:#59697d;margin:0}
+#account #body-profile button{
+  height:46px;border:0;border-radius:14px;background:#5334da;color:#ffffff;
+  font-size:15px;font-weight:600;cursor:pointer;
+}
+#account #body-profile button:hover{background:#4729c7}
+#account #logout{
+  width:100%;height:46px;border-radius:14px;
+  background:#fef2f2;border:1px solid #fecaca;color:#dc2626;
+  font-size:15px;font-weight:600;cursor:pointer;margin-top:4px;
+}
+#account #logout:hover{background:#fee2e2}
+#account .account-link{
+  display:block;width:100%;text-align:center;text-decoration:none;
+  height:44px;line-height:44px;border-radius:14px;margin-top:10px;
+  background:#f3f5fa;color:#5334da;font-size:14px;font-weight:600;
+}
+#account .account-link:hover{background:#eceaff}

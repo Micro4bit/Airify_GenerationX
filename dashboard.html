@@ -208,20 +208,85 @@
     </div>
   </main>
   <main class="user" id="account" hidden>
-    <section class="account-panel" aria-labelledby="account-title">
-      <h1 id="account-title" tabindex="-1">บัญชี Airify</h1>
-      <p id="account-description"></p>
-      <form id="body-profile">
+    <div class="account-stack">
+      <section class="account-panel" aria-labelledby="account-title">
+        <div class="acct-profile-row">
+          <div class="acct-avatar" aria-hidden="true">A</div>
+          <div class="acct-meta">
+            <h1 id="account-title" tabindex="-1">บัญชี Airify</h1>
+            <p id="account-description"></p>
+          </div>
+        </div>
+
+        <div class="acct-divider"></div>
+
+        <div class="acct-info-row">
+          <span class="acct-label">อีเมล</span>
+          <span class="acct-badge">เชื่อมแล้ว</span>
+        </div>
+        <div class="acct-info-row">
+          <span class="acct-label">เบอร์โทรศัพท์</span>
+          <span class="acct-mini-btn">+ เชื่อมเบอร์โทร</span>
+        </div>
+
+        <div class="acct-divider"></div>
+
+        <form id="body-profile">
           <div class="measurements">
             <label>น้ำหนัก (กก.)<input type="number" inputmode="decimal" id="profile-weight" min="0.1" max="500" step="0.1"></label>
           </div>
           <p>บันทึกน้ำหนักไว้กับบัญชีของคุณในฐานข้อมูล</p>
           <button>บันทึกน้ำหนัก</button>
         </form>
-      <p id="account-status" role="status"></p>
-      <p id="account-error" role="alert"></p>
-      <button id="logout">ออกจากระบบ</button> <a class="account-link" href="/health">กลับไปหน้าสรุป</a>
-    </section>
+        <p id="account-status" role="status"></p>
+        <p id="account-error" role="alert"></p>
+        <button id="logout">ออกจากระบบ</button>
+        <a class="account-link" href="/health">กลับไปหน้าสรุป</a>
+      </section>
+
+      <section class="account-panel" aria-labelledby="pdpa-title">
+        <h2 id="pdpa-title" class="acct-section-title">ความเป็นส่วนตัว (PDPA)</h2>
+        <label class="acct-switch-row">
+          <span class="acct-switch-copy">
+            <strong>อนุญาตให้จัดเก็บและประมวลผลข้อมูล</strong>
+            <small>ใช้คำนวณความเสี่ยงและสรุปสุขภาพตาม พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล (PDPA)</small>
+          </span>
+          <input type="checkbox" class="acct-toggle" id="pref-pdpa" checked>
+        </label>
+        <div class="acct-divider"></div>
+        <label class="acct-switch-row">
+          <span class="acct-switch-copy">
+            <strong>อนุญาตให้ติดตามตำแหน่ง (GPS)</strong>
+            <small>ใช้ค้นหาเขตที่อยู่ใกล้ที่สุดและแสดงค่าฝุ่นอัตโนมัติ</small>
+          </span>
+          <input type="checkbox" class="acct-toggle" id="pref-gps" checked>
+        </label>
+      </section>
+
+      <section class="account-panel" aria-labelledby="settings-title">
+        <h2 id="settings-title" class="acct-section-title">การตั้งค่า</h2>
+        <label class="acct-switch-row">
+          <span class="acct-switch-copy">
+            <strong>แจ้งเตือนค่าฝุ่น</strong>
+            <small>ทำงานร่วมกับ GPS — แจ้งเตือนเมื่อค่า PM2.5 เปลี่ยนหรือย้ายพื้นที่</small>
+          </span>
+          <input type="checkbox" class="acct-toggle" id="pref-area-alert">
+        </label>
+        <div class="acct-divider"></div>
+        <label class="acct-switch-row">
+          <span class="acct-switch-copy">
+            <strong>แจ้งเตือนระดับความเสี่ยง</strong>
+            <small>ทำงานร่วมกับ GPS — แจ้งเตือนเมื่อระดับความเสี่ยงปอดเพิ่มสูงขึ้น</small>
+          </span>
+          <input type="checkbox" class="acct-toggle" id="pref-risk-alert" checked>
+        </label>
+        <div class="acct-divider"></div>
+        <div class="acct-info-row">
+          <span class="acct-label">เวอร์ชันเว็บ</span>
+          <span class="acct-value">v0.2.0</span>
+        </div>
+      </section>
+    </div>
   </main>
   <p id="account-flash" class="user" role="status"></p>
   <dialog id="privacy" aria-labelledby="privacy-title">

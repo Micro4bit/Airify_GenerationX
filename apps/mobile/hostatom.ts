@@ -4,6 +4,11 @@ export type Profile = {
   email: string
   nickname: string
   terms: number
+  weight_kg?: number|string|null
+  height_cm?: number|string|null
+  entries?: import('./Timeline').TimelineEntry[]
+  day?: string
+  prefs?: {gps?:boolean; areaAlerts?:boolean; riskAlerts?:boolean; area?:string}
   timeline: number
 }
 type Request = {
@@ -13,8 +18,12 @@ type Request = {
   resend: { email: string }
   session: never
   logout: never
-  accept: { version: 1; confirmed: true; nickname: string }
-  allow: { version: 1; confirmed: true }
+  record: { day:string; start:number;end:number;rate:number;pm25:number }
+  remove: {day:string;uid:string}
+  preferences: NonNullable<Profile['prefs']>
+  profile: {nickname:string;weight_kg:number|null;height_cm:number|null}
+  accept: { weight_kg:number;height_cm:number|null;version: 1; confirmed: true; nickname: string }
+  allow: { version: 2; confirmed: true }
   withdraw: { version: 1; confirmed: true }
 }
 export class MemberError extends Error {
@@ -49,7 +58,7 @@ export async function member<A extends keyof Request>(
         res.status === 429
           ? 'ทำรายการบ่อยเกินไป กรุณารอ 10 นาที'
           : res.status === 409
-            ? 'มีบัญชีนี้แล้ว กรุณาเข้าสู่ระบบ'
+            ? action==='record'||action==='remove'?'ตรวจสอบวันและช่วงเวลาที่ซ้อนกัน':'มีบัญชีนี้แล้ว กรุณาเข้าสู่ระบบ'
             : res.status === 401
               ? action === 'verify'
                 ? 'รหัสไม่ถูกต้องหรือหมดอายุ'

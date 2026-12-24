@@ -62,7 +62,7 @@ export function LungGauge({ massUg, periods }: Props) {
   ]
 
   if(periods) rings.forEach((ring,i)=>{ring.progress=mass>0?periods[i]/mass:0})
-  const stats = periods ? ['00–08 น.', '08–16 น.', '16–24 น.'].map((label,i)=>({label,value:periods[i].toFixed(1)+' µg',color:['#2563eb','#b45309','#ef4444'][i]})) : [
+  const stats = periods ? ['00–12 น.', '12–18 น.', '18–24 น.'].map((label,i)=>({label,value:periods[i].toFixed(1)+' µg',color:['#2563eb','#b45309','#ef4444'][i]})) : [
     {
       label: 'ความจุปอด',
       value: hasData ? `${Math.round(ratio * 100)}%` : '—',

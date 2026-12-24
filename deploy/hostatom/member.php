@@ -121,11 +121,18 @@ function member(string $action): never {
     if (!query($db,"SHOW COLUMNS FROM gx_members LIKE 'weight_kg'")->fetch()) {
         $db->exec('ALTER TABLE gx_members ADD COLUMN weight_kg DECIMAL(5,2) NULL');
     }
+    require_once __DIR__.'/daily.php';
+    if (!query($db,"SHOW TABLES LIKE 'gx_daily'")->fetch()) $db->exec("CREATE TABLE IF NOT EXISTS gx_daily (
+ member_id BIGINT UNSIGNED PRIMARY KEY,
+ day DATE NOT NULL, entries MEDIUMTEXT NOT NULL,
+ height_cm DECIMAL(5,2) NULL, consent TINYINT NOT NULL DEFAULT 0,
+ prefs TEXT NOT NULL, FOREIGN KEY(member_id) REFERENCES gx_members(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $db->beginTransaction();
     $profile=query($db,'SELECT id,email,nickname,terms,timeline,weight_kg FROM gx_members WHERE id=? FOR UPDATE',[$id])->fetch(\PDO::FETCH_ASSOC);
     if (!$profile) fail(401,'Login required');
     if (in_array($action,['accept','allow','withdraw'],true)) {
-        if (($body['version']??0)!==1 || ($body['confirmed']??false)!==true) fail(400,'Confirmation required');
+        if (($body['version']??0)!==($action==='allow'?2:1) || ($body['confirmed']??false)!==true) fail(400,'Confirmation required');
         if ($action==='accept') {
             $name=trim((string)($body['nickname']??''));
             if (!preg_match('/^.{0,24}$/uD',$name)) fail(400,'Invalid nickname');
@@ -142,7 +149,7 @@ function member(string $action): never {
             $profile['timeline']=$action==='allow'?1:0;
             query($db,'UPDATE gx_members SET timeline=? WHERE id=?',[$profile['timeline'],$id]);
         }
-        query($db,'INSERT INTO gx_choices(member_id,decision,revision) VALUES (?,?,1)',[$id,$action]);
+        query($db,'INSERT INTO gx_choices(member_id,decision,revision) VALUES (?,?,?)',[$id,$action,$body['version']]);
     } elseif ($action==='profile') {
         $weight=$body['weight_kg']??null;
         if ($weight==='' || $weight===null) { $weightVal=null; }
@@ -151,6 +158,13 @@ function member(string $action): never {
         query($db,'UPDATE gx_members SET weight_kg=? WHERE id=?',[$weightVal,$id]);
         $profile['weight_kg']=$weightVal;
     }
+    if ($action==='profile' && isset($body['nickname'])) {
+        $name=trim((string)$body['nickname']);
+        if (!preg_match('/^.{0,24}$/uD',$name)) fail(400,'Invalid nickname');
+        query($db,'UPDATE gx_members SET nickname=? WHERE id=?',[$name,$id]);
+        $profile['nickname']=$name;
+    }
+    syncDaily($db,$profile,$action,$body);
     $db->commit();
     reply(200,$profile);
 }

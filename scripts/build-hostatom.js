@@ -16,7 +16,7 @@ export function packageSite(folder) {
   mkdirSync(join(out, 'public'), { recursive: true })
   const copy = (src, dest) => copyFileSync(src, join(out, dest))
   for (const file of [
-    'member.php', 'schema.sql', 'install.php','stations.php',
+    'daily.php', 'provinces.php', 'provinces.json', 'member.php', 'schema.sql', 'install.php','stations.php',
     'gateway.php',
     'sync.php',
     'public/.htaccess',

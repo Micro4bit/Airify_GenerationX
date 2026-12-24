@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
 export type TimelineEntry = {
+  uid?:string
   start: number
   end: number
   rate: number
@@ -11,7 +12,7 @@ function barColor(pm25: number) {
   if (pm25 <= 15) return '#00a878'
   if (pm25 <= 25) return '#ca8a04'
   if (pm25 <= 37.5) return '#ea580c'
-  if (pm25 <= 50) return '#dc2626'
+  if (pm25 <= 75) return '#dc2626'
   return '#7c3aed'
 }
 
@@ -21,11 +22,11 @@ const formatTime = (min: number) =>
   String(min % 60).padStart(2, '0')
 
 const LEGEND = [
-  { label: 'ปลอดภัย', color: '#00a878' },
-  { label: 'ปานกลาง', color: '#ca8a04' },
-  { label: 'เริ่มมีผล', color: '#ea580c' },
-  { label: 'มีผลต่อสุขภาพ', color: '#dc2626' },
-  { label: 'อันตราย', color: '#7c3aed' },
+  { label: '≤15', color: '#00a878' },
+  { label: '≤25', color: '#ca8a04' },
+  { label: '≤37.5', color: '#ea580c' },
+  { label: '≤75', color: '#dc2626' },
+  { label: '>75', color: '#7c3aed' },
 ]
 
 export function Timeline({
@@ -48,7 +49,7 @@ export function Timeline({
     : 50
   const avg = entries.length
     ? Math.round(
-        entries.reduce((sum, e) => sum + e.pm25, 0) / entries.length,
+        entries.reduce((sum, e) => sum + e.pm25*(e.end-e.start), 0) / entries.reduce((n,e)=>n+e.end-e.start,0),
       )
     : null
 
@@ -58,13 +59,13 @@ export function Timeline({
         <View style={s.cardHead}>
           <Text style={s.cardTitle}>ไทม์ไลน์วันนี้</Text>
           <View style={s.badgeLive}>
-            <Text style={s.badgeLiveText}>ข้อมูลจริง</Text>
+            <Text style={s.badgeLiveText}>บันทึกวันนี้</Text>
           </View>
         </View>
         <Text style={s.sub}>
-          ปริมาณการรับฝุ่นจากรายการที่คุณบันทึก (PM2.5 µg/m³)
+          ความเข้มข้นของฝุ่นจากรายการที่คุณบันทึก (PM2.5 µg/m³)
           {lastCheckedAt ? ` · อัปเดตล่าสุด ${lastCheckedAt} น.` : ''}
-          {' · ซิงค์ทุก 30 นาที'}
+          {' · ซิงก์เมื่อเปิดแอปและทุก 30 วินาที'}
         </Text>
 
         {entries.length > 0 ? (
@@ -103,7 +104,7 @@ export function Timeline({
 
             {avg !== null && (
               <View style={s.avgPill}>
-                <Text style={s.avgText}>ค่าเฉลี่ยวันนี้: {avg} µg/m³</Text>
+                <Text style={s.avgText}>เฉลี่ยถ่วงตามเวลาที่บันทึก {avg} µg/m³</Text>
               </View>
             )}
           </>
@@ -117,6 +118,7 @@ export function Timeline({
           </View>
         )}
 
+        <Text style={s.sub}>เมื่อยินยอม Airify จะซิงก์ช่วงเวลา อัตราหายใจ และค่าฝุ่นวันนี้ผ่านบัญชี HostAtom โดยไม่ส่งพิกัด GPS ล้างข้อมูลวันก่อนในรอบอัปเดตถัดไปตามเวลาไทย ถอนความยินยอมเพื่อลบรายการทั้งหมดได้ที่นี่</Text>
         <Pressable
           accessibilityRole="button"
           disabled={busy}

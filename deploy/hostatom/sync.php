@@ -16,6 +16,13 @@ if (!$lock) exit(1);
 if (!flock($lock, LOCK_EX | LOCK_NB)) exit(0);
 require __DIR__."/stations.php";
 try { stations(); } catch (\Throwable) { error_log("Airify station sync failed"); }
+require_once __DIR__.'/member.php';
+try {
+    $db=database();
+    if (query($db,"SHOW TABLES LIKE 'gx_daily'")->fetch()) {
+        query($db,"UPDATE gx_daily SET entries='[]' WHERE day < ? AND entries <> '[]'",[gmdate('Y-m-d',time()+25200)]);
+    }
+} catch (\Throwable) { error_log('Airify daily cleanup failed'); }
 $now = time();
 [$before, $current] = savedHour(CACHE);
 if ($before === intdiv($now, 3600) * 3600 && isset(decode($current)['stations'])) {

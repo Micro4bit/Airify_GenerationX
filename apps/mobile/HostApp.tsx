@@ -20,7 +20,7 @@ import { AccountSettings } from './Account'
 import { LungGauge } from './LungGauge'
 import { Timeline, type TimelineEntry } from './Timeline'
 import { annualScenario } from '../shared/dose'
-type Area = { name: string; id: string; lat: number; lon: number; pm25: number }
+type Area = { name: string; id: string; lat: number; lon: number; pm25: number; count?:number; at:number }
 type Entry = TimelineEntry
 const greetingByHour = () => {
   const h = new Date().getHours()
@@ -34,7 +34,7 @@ const getAdvice = (pm25: number) => {
     return {
       level: 'ดีมาก',
       title: 'อากาศดีมาก เหมาะกับกิจกรรมกลางแจ้ง',
-      body: 'คุณภาพอากาศอยู่ในเกณฑ์ปลอดภัย สามารถออกกำลังกายและทำกิจกรรมกลางแจ้งได้ตามปกติ',
+      body: 'ค่าฝุ่นอยู่ในระดับดีมาก สามารถออกกำลังกายและทำกิจกรรมกลางแจ้งได้ตามปกติ',
       bg: '#ecfdf5',
       border: '#a7f3d0',
       text: '#047857',
@@ -144,7 +144,7 @@ export default function HostApp() {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') void restore()
     })
-    const timer = setInterval(restore, 300000)
+    const timer = setInterval(restore, 30000)
     return () => {
       sub.remove()
       clearInterval(timer)
@@ -198,7 +198,9 @@ function Dashboard({
 }) {
   const [tab, setTab] = useState(0),
     [nickname, setNickname] = useState(user.nickname),
-    [kg, setKg] = useState(''),
+    [kg, setKg] = useState(String(user.weight_kg??'')),
+    [height,setHeight]=useState(String(user.height_cm??'')),
+    [search,setSearch]=useState(''),[manual,setManual]=useState(''),
     [agree, setAgree] = useState(false)
   const [entries, setEntries] = useState<Entry[]>([]),
     [day, setDay] = useState(today),
@@ -213,8 +215,11 @@ function Dashboard({
     [busy, setBusy] = useState(false)
   const lock = useRef(false)
   useEffect(() => {
-    if (!user.timeline) setEntries([])
-  }, [user.timeline])
+    setEntries(user.timeline && user.day===today()?user.entries??[]:[])
+  }, [user])
+  useEffect(()=>{setKg(String(user.weight_kg??''));setHeight(String(user.height_cm??''))},[user.weight_kg,user.height_cm])
+  useEffect(()=>{if(user.prefs?.area)setArea(user.prefs.area)},[user.prefs?.area])
+  useEffect(()=>setManual(''),[area])
   useEffect(() => {
     function rollover() {
       if (today() !== day) {
@@ -261,7 +266,7 @@ function Dashboard({
             Math.cos((coords.latitude * Math.PI) / 180),
         ) * 111
       const nearest = [...rows].sort((a, b) => distance(a) - distance(b))[0]
-      if (nearest) {
+      if (nearest && distance(nearest)<=2) {
         setArea(nearest.id)
         setGpsStatus('ซิงค์ GPS อัตโนมัติแล้ว')
       } else {
@@ -272,29 +277,21 @@ function Dashboard({
     }
   }, [])
   const refresh = useCallback(async () => {
-    const res = await fetch(origin + '/api/v2/areas?source=air4thai', {
-      credentials: 'omit',
-    })
-    const data = await res.json()
-    if (!res.ok || data.source !== 'air4thai' || !Array.isArray(data.results))
-      throw Error('ยังไม่มีข้อมูล Air4Thai')
-    const rows: Area[] = data.results.filter(
-      (r: Area & { status: string }) =>
-        r.status === 'ok' &&
-        [r.lat, r.lon, r.pm25].every(Number.isFinite) &&
-        r.pm25 >= 0,
-    )
-    if (!rows.length) throw Error('ยังไม่มีข้อมูลในพื้นที่')
+    const snapshots=await Promise.allSettled(['/api/v2/provinces','/api/v2/areas?source=air4thai'].map(async path=>{
+      const res=await fetch(origin+path,{credentials:'omit'})
+      const data=await res.json()
+      const at=Date.parse(data.observedAt)
+      if(!res.ok||data.source!=='air4thai'||!Array.isArray(data.results)||!Number.isFinite(at)||Date.now()<at||Date.now()-at>=7200000)throw Error()
+      return data.results.filter((r:Area)=>r.count===0||Number.isFinite(r.pm25)&&r.pm25>=0).map((r:Area)=>({...r,at})) as Area[]
+    }))
+    const rows=snapshots.flatMap(v=>v.status==='fulfilled'?v.value:[])
     setAreas(rows)
-    setStamp(
-      new Date(data.observedAt).toLocaleTimeString('th-TH', {
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-    )
-    setArea((a) => (rows.some((r) => r.id === a) ? a : rows[0].id))
-    void autoGps(rows)
-  }, [autoGps])
+    if(!rows.length)throw Error('ยังไม่มีข้อมูลในพื้นที่')
+    setStamp(new Date(rows[0].at).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Bangkok'}))
+    setArea(a=>a||user.prefs?.area||'th-10')
+    if(user.prefs?.gps&&!user.prefs.area)void autoGps(rows.filter(r=>Number.isFinite(r.lat)))
+    else setGpsStatus('เลือกพื้นที่ด้วยตนเอง')
+  },[autoGps,user.prefs?.gps,user.prefs?.area])
   useEffect(() => {
     if (!user.terms) return
     void run(refresh)
@@ -303,11 +300,12 @@ function Dashboard({
     }, 30 * 60 * 1000)
     return () => clearInterval(timer)
   }, [user.terms, refresh])
-  const row = areas.find((r) => r.id === area)
+  const selectedArea=areas.find(r=>r.id===area && Date.now()-r.at<7200000)
+  const row=selectedArea?.count===0 ? manual.trim() && Number.isFinite(decimal(manual)) && decimal(manual)>=0 && decimal(manual)<=9999 ? {...selectedArea,pm25:decimal(manual),name:selectedArea.name+' (กรอกเอง)'}:undefined : selectedArea
   const weight = decimal(kg),
     hours = decimal(duration),
     breath = decimal(rate)
-  const valid = Number.isFinite(weight) && weight >= 0.1
+  const valid = Number.isFinite(weight) && weight >= 0.1 && weight<=500 && (!height || decimal(height)>=1 && decimal(height)<=300)
   const dose =
     row &&
     valid &&
@@ -318,11 +316,11 @@ function Dashboard({
     breath > 0
       ? annualScenario(row.pm25, breath, hours, weight)
       : null
-  const periods = [0, 480, 960].map((t) =>
+  const periods = [0, 720, 1080].map((t) =>
     entries.reduce(
       (sum, e) =>
         sum +
-        (Math.max(0, Math.min(t + 480, e.end) - Math.max(t, e.start)) / 60) *
+        (Math.max(0, Math.min(t===0?720:t+360, e.end) - Math.max(t, e.start)) / 60) *
           e.rate *
           e.pm25,
       0,
@@ -340,13 +338,10 @@ function Dashboard({
       entries.some((e) => e.start < to && e.end > from)
     )
       return setError('ตรวจสอบเวลาเริ่มและช่วงเวลาที่ซ้อนกันภายในวัน')
-    setEntries(
-      [...entries, { start: from, end: to, rate: breath, pm25: row.pm25 }].sort(
-        (a, b) => a.start - b.start,
-      ),
-    )
-    setError('')
-    setTab(1)
+    void run(async()=>{
+      update(await member('record',{day,start:from,end:to,rate:breath,pm25:row.pm25}))
+      setTab(1)
+    })
   }
   const logout = (
     <Button
@@ -365,22 +360,13 @@ function Dashboard({
       userLabel={user.email}
       isDemo={false}
       initialDisplayName={user.nickname || 'ผู้ใช้งาน Airify'}
-      initialWeightKg={kg || '70'}
-      onSaveProfile={(nextName, nextWeight) =>
-        run(async () => {
-          if (nextWeight) setKg(nextWeight)
-          if (nextName && nextName !== user.nickname) {
-            setNickname(nextName)
-            update(
-              await member('accept', {
-                nickname: nextName,
-                version: 1,
-                confirmed: true,
-              }),
-            )
-          }
-        })
-      }
+      initialWeightKg={String(user.weight_kg??'')} initialHeight={height}
+      prefs={user.prefs} timeline={!!user.timeline} manageTimeline={()=>setTab(1)}
+      onPreference={pref=>run(async()=>update(await member('preferences',pref)))}
+      onSaveProfile={(nextName,nextWeight,nextHeight)=>run(async()=>{
+        if((nextWeight && !(decimal(nextWeight)>=0.1 && decimal(nextWeight)<=500))||(nextHeight && !(decimal(nextHeight)>=1 && decimal(nextHeight)<=300)))throw Error('ตรวจสอบน้ำหนักและส่วนสูง')
+        update(await member('profile',{nickname:nextName,weight_kg:nextWeight?decimal(nextWeight):null,height_cm:nextHeight?decimal(nextHeight):null}))
+      })}
       onLogout={() =>
         run(async () => {
           await member('logout')
@@ -394,8 +380,9 @@ function Dashboard({
       <Text>{user.email}</Text>
       <Field label="ชื่อเล่น (ไม่บังคับ)" value={nickname} set={setNickname} />
       <Field label="น้ำหนัก (กก.)" number value={kg} set={setKg} />
+      <Field label="ส่วนสูง (ซม. ไม่บังคับ)" number value={height} set={setHeight}/>
       <Text>
-        Airify เก็บอีเมล ชื่อเล่น และประวัติความยินยอมในบัญชีบน HostAtom
+        Airify เก็บอีเมล ชื่อเล่น น้ำหนัก ส่วนสูง และประวัติความยินยอมในบัญชีบน HostAtom
         จนลบบัญชี ผลประเมินใช้ประกอบการตัดสินใจเท่านั้น
         ไม่มีผลเป็นการวินิจฉัยโรค กรุณากรอกข้อมูลของคุณเอง
       </Text>
@@ -415,7 +402,7 @@ function Dashboard({
           run(async () => {
             update(
               await member('accept', {
-                nickname,
+                nickname, weight_kg:weight,height_cm:height?decimal(height):null,
                 version: 1,
                 confirmed: true,
               }),
@@ -452,7 +439,7 @@ function Dashboard({
               run(async () => {
                 update(
                   await member(user.timeline ? 'withdraw' : 'allow', {
-                    version: 1,
+                    version: user.timeline?1:2,
                     confirmed: true,
                   }),
                 )
@@ -460,7 +447,7 @@ function Dashboard({
               })
             }
             onRemoveEntry={(entry) =>
-              setEntries(entries.filter((v) => v !== entry))
+              entry.uid && run(async()=>update(await member('remove',{day,uid:entry.uid!})))
             }
           />
         ) : (
@@ -469,7 +456,7 @@ function Dashboard({
               periods={periods}
               massUg={entries.length ? periods.reduce((a, b) => a + b) : null}
             />
-            {row && (() => {
+            {row && !!row.count && (() => {
               const adv = getAdvice(row.pm25)
               return (
                 <View
@@ -564,12 +551,14 @@ function Dashboard({
                 นาที
               </Text>
               <View style={{ gap: 8 }}>
-                {areas.slice(0, 6).map((a) => {
-                  const selected = a === row
+                <Field label="ค้นหาจังหวัดหรือช่องกรุงเทพฯ" value={search} set={setSearch}/>
+                <ScrollView nestedScrollEnabled style={{maxHeight:220}}>
+                {areas.filter(a=>a.name.includes(search.trim())).map((a) => {
+                  const selected = a.id === area
                   return (
                     <Pressable
                       key={a.id}
-                      onPress={() => setArea(a.id)}
+                      onPress={() =>run(async()=>{update(await member('preferences',{area:a.id}));setArea(a.id)})}
                       style={{
                         flexDirection: 'row',
                         justifyContent: 'space-between',
@@ -591,7 +580,7 @@ function Dashboard({
                           {a.name}
                         </Text>
                         <Text style={{ fontSize: 12, color: '#59697d' }}>
-                          PM2.5 {a.pm25.toFixed(1)} µg/m³
+                          {a.count===0?'ไม่มีค่าในรอบนี้':a.pm25.toFixed(1)+' µg/m³'+(a.count?' · เฉลี่ย 24 ชม. '+a.count+' สถานี':' · กริดกรุงเทพฯ')}
                         </Text>
                       </View>
                       <Text
@@ -605,7 +594,8 @@ function Dashboard({
                       </Text>
                     </Pressable>
                   )
-                })}
+                })}</ScrollView>
+                {selectedArea?.count===0&&<Field number label="กรอกค่าฝุ่นเฉลี่ย 24 ชม. ที่วัดได้เอง (µg/m³)" value={manual} set={setManual}/>}
               </View>
             </View>
             <View style={s.card}>

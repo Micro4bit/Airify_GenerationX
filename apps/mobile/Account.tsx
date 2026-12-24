@@ -98,7 +98,7 @@ export function AccountSettings({
   userLabel,
   isDemo,
   initialDisplayName,
-  initialWeightKg,
+  initialWeightKg, initialHeight, prefs, onPreference, timeline, manageTimeline,
   onSaveProfile,
   onLogout,
 }: {
@@ -106,18 +106,22 @@ export function AccountSettings({
   isDemo: boolean
   initialDisplayName?: string
   initialWeightKg?: string
-  onSaveProfile?: (name: string, weightKg: string) => Promise<void> | void
+  initialHeight?: string
+  prefs?:import('./hostatom').Profile['prefs']
+  onPreference?:(value:NonNullable<import('./hostatom').Profile['prefs']>)=>void
+  timeline?:boolean
+  manageTimeline?:()=>void
+  onSaveProfile?: (name: string, weightKg: string,heightCm:string) => Promise<void> | void
   onLogout: () => void
 }) {
-  const [allowProcessing, setAllowProcessing] = useState(true)
-  const [allowLocation, setAllowLocation] = useState(true)
-  const [areaAlerts, setAreaAlerts] = useState(false)
-  const [riskAlerts, setRiskAlerts] = useState(true)
+  const allowProcessing=!!timeline, allowLocation=!!prefs?.gps,areaAlerts=!!prefs?.areaAlerts,riskAlerts=!!prefs?.riskAlerts
   const [editingProfile, setEditingProfile] = useState(false)
   const [displayName, setDisplayName] = useState(
     initialDisplayName || 'ผู้ใช้งาน Airify',
   )
-  const [weightKg, setWeightKg] = useState(initialWeightKg || '70')
+  const [weightKg, setWeightKg] = useState(initialWeightKg ?? '')
+  const [heightCm,setHeightCm]=useState(initialHeight??'')
+  useEffect(()=>{if(!editingProfile){setHeightCm(initialHeight??'');setWeightKg(initialWeightKg??'');setDisplayName(initialDisplayName??'')}},[initialHeight,initialWeightKg,initialDisplayName,editingProfile])
   const isEmailPrimary = userLabel.includes('@')
   const [linkedContact, setLinkedContact] = useState('')
   const [linkingOpen, setLinkingOpen] = useState(false)
@@ -218,11 +222,12 @@ export function AccountSettings({
               onChangeText={setWeightKg}
               style={s.input}
             />
+            <TextInput placeholder="ส่วนสูง (ซม.)" keyboardType="decimal-pad" style={s.input} value={heightCm} onChangeText={setHeightCm}/>
             <Action
               label="บันทึกข้อมูลส่วนตัว"
               disabled={false}
               onPress={async () => {
-                await onSaveProfile?.(displayName.trim(), weightKg.trim())
+                await onSaveProfile?.(displayName.trim(), weightKg.trim(),heightCm.trim())
                 setEditingProfile(false)
               }}
             />
@@ -243,17 +248,17 @@ export function AccountSettings({
         <Text style={s.sectionTitle}>ความเป็นส่วนตัว (PDPA)</Text>
         <View style={s.settingRow}>
           <View style={s.flex}>
-            <Text style={s.settingLabel}>อนุญาตให้จัดเก็บและประมวลผลข้อมูล</Text>
+            <Text style={s.settingLabel}>ซิงก์ไทม์ไลน์</Text>
             <Text style={s.settingHint}>
               {allowProcessing
-                ? 'เปิดอยู่ — ใช้คำนวณความเสี่ยงและสรุปสุขภาพตาม พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล (PDPA)'
-                : 'ปิดอยู่ — ไม่จัดเก็บหรือประมวลผลข้อมูลส่วนตัวเพิ่มเติม'}
+                ? 'เปิดอยู่ · แตะเพื่อจัดการไทม์ไลน์'
+                : 'ปิดอยู่ · แตะเพื่ออ่านรายละเอียด'}
             </Text>
           </View>
           <Switch
-            accessibilityLabel="อนุญาตให้จัดเก็บและประมวลผลข้อมูล"
+            accessibilityLabel="ซิงก์ไทม์ไลน์"
             value={allowProcessing}
-            onValueChange={setAllowProcessing}
+            onValueChange={manageTimeline}
             trackColor={{ false: '#cbd5e1', true: '#a5b4fc' }}
             thumbColor={allowProcessing ? primary : '#f8fafc'}
           />
@@ -271,7 +276,7 @@ export function AccountSettings({
           <Switch
             accessibilityLabel="อนุญาตให้ติดตามตำแหน่ง (GPS)"
             value={allowLocation}
-            onValueChange={setAllowLocation}
+            onValueChange={gps=>onPreference?.({gps})}
             trackColor={{ false: '#cbd5e1', true: '#a5b4fc' }}
             thumbColor={allowLocation ? primary : '#f8fafc'}
           />
@@ -293,7 +298,7 @@ export function AccountSettings({
             accessibilityLabel="แจ้งเตือนค่าฝุ่น"
             value={allowLocation && areaAlerts}
             disabled={!allowLocation}
-            onValueChange={setAreaAlerts}
+            onValueChange={areaAlerts=>onPreference?.({areaAlerts})}
             trackColor={{ false: '#cbd5e1', true: '#a5b4fc' }}
             thumbColor={allowLocation && areaAlerts ? primary : '#f8fafc'}
           />
@@ -312,7 +317,7 @@ export function AccountSettings({
             accessibilityLabel="แจ้งเตือนระดับความเสี่ยง"
             value={allowLocation && riskAlerts}
             disabled={!allowLocation}
-            onValueChange={setRiskAlerts}
+            onValueChange={riskAlerts=>onPreference?.({riskAlerts})}
             trackColor={{ false: '#cbd5e1', true: '#a5b4fc' }}
             thumbColor={allowLocation && riskAlerts ? primary : '#f8fafc'}
           />

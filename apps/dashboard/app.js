@@ -15,7 +15,7 @@ function showCalculator(open) {
   $('home-link').setAttribute('aria-current', open ? 'false' : 'page')
   $('calc-link').setAttribute('aria-current', open ? 'page' : 'false')
   $('edit').setAttribute('aria-expanded', String(open))
-  if (!open) render()
+  render()
   if (open) $('time-error').textContent = ''
   window.scrollTo(0, 0)
   const heading = open ? $('calculator').querySelector('h2') : $('overview').querySelector('h1')
@@ -59,7 +59,7 @@ $('body-profile').onsubmit = async event => {
   const raw = $('profile-weight').value.trim()
   const weight_kg = raw === '' ? null : Number(raw)
   try {
-    const updated = await member('profile', { weight_kg })
+    const updated = await member('profile', { weight_kg,height_cm:Number($('profile-height').value)||null })
     applyWeight(updated.weight_kg)
     $('account-status').textContent = 'บันทึกน้ำหนักในฐานข้อมูลแล้ว'
   } catch {
@@ -73,14 +73,41 @@ let termsAt = null
 let consentAt = null
 let pendingCalculator = false
 const dialog = $('privacy')
-const welcomeView = $('welcome-view')
-
-function saveTimeline() {
-  try {
-    if (!termsAt || !consentAt) return sessionStorage.removeItem(key)
-    sessionStorage.setItem(key, JSON.stringify({version,owner,termsAt,consentAt,day,entries}))
-  } catch {}
+let preferred=''
+const prefIds={gps:'pref-gps',areaAlerts:'pref-area-alert',riskAlerts:'pref-risk-alert'}
+function hydrate(profile) {
+  if(profile.id!==owner) return location.reload()
+  $('greeting').textContent = [greeting,profile.nickname].join(' ').trim()
+  consentAt=Number(profile.timeline)===1
+  $('pref-pdpa').checked=consentAt
+  entries=consentAt && profile.day===today()?profile.entries||[]:[]
+  for(const [key,id] of Object.entries(prefIds)) $(id).checked=!!profile.prefs?.[key]
+  preferred=profile.prefs?.area||''
+  if(preferred && results.some(r=>r.id===preferred) && place.value!==preferred) {
+    place.value=preferred
+    render()
+  }
+  renderOverview()
 }
+for(const [key,id] of Object.entries(prefIds)) $(id).onchange=async()=>{
+  try {hydrate(await member('preferences',{[key]:$(id).checked}))}
+  catch {$(id).checked=!$(id).checked;$('account-error').textContent='บันทึกไม่ได้'}
+}
+$('pref-pdpa').onclick=e=>{e.preventDefault();askPrivacy(false)}
+async function refreshSession(){
+  if(!owner||document.hidden||dialog.open)return
+  try {
+    const p=await member('session')
+    hydrate(p)
+    if(!consentAt && !$('calculator').hidden) showCalculator(false)
+    if($('calculator').hidden && !$('body-profile').contains(document.activeElement)){
+      applyWeight(p.weight_kg)
+      $('profile-height').value=p.height_cm??''
+    }
+  }catch{$('account-error').textContent='ซิงก์ไม่ได้ กรุณาโหลดใหม่'}
+}
+document.addEventListener('visibilitychange',refreshSession)
+setInterval(refreshSession,30000)
 
 function askPrivacy(openCalculator = false) {
   toggleSettings(false)
@@ -88,12 +115,12 @@ function askPrivacy(openCalculator = false) {
   const basic = !termsAt
   $('basic').hidden = !basic
   $('first-weight').disabled = !basic
+  $('first-height').disabled = !basic
   $('notice').hidden = basic
   $('terms').required = basic
   $('terms').checked = $('agree').checked = false
   $('agree').required = !basic && !consentAt
   $('opt-in').hidden = !!consentAt
-  welcomeView.value = initialView.value
   $('privacy-title').textContent = basic ? 'ข้อมูลพื้นฐาน' : consentAt ? 'จัดการข้อมูลไทม์ไลน์' : 'ก่อนบันทึกไทม์ไลน์'
   $('accept').classList.toggle('withdraw', !!consentAt)
   $('accept').textContent = basic ? 'ดำเนินการต่อ' : consentAt ? 'ถอนความยินยอมและลบไทม์ไลน์' : 'ยินยอมและกรอกข้อมูล'
@@ -101,7 +128,7 @@ function askPrivacy(openCalculator = false) {
   dialog.showModal()
   dialog.scrollTop = 0
 }
-if ($('privacy-button')) $('privacy-button').onclick = () => askPrivacy(true)
+if ($('privacy-button')) $('privacy-button').onclick = () => askPrivacy(false)
 dialog.oncancel = e => { if ($('accept').disabled) e.preventDefault() }
 dialog.onclose = () => { $('nickname').value = '' }
 if ($('decline')) $('decline').onclick = () => { dialog.close(); if (!consentAt) setView('station') }
@@ -110,7 +137,8 @@ $('setup').onsubmit = async event => {
   $('accept').disabled = true; if ($('decline')) $('decline').disabled = true
   try {
     const action=!termsAt?'accept':consentAt?'withdraw':'allow'
-    await member(action,{nickname:$('nickname').value.trim(),weight_kg:!termsAt&&$('first-weight').value.trim()!==''?Number($('first-weight').value.trim()):undefined,version:1,confirmed:true})
+    const saved=await member(action,{nickname:$('nickname').value.trim(),weight_kg:!termsAt&&$('first-weight').value.trim()!==''?Number($('first-weight').value.trim()):undefined,height_cm:Number($('first-height').value)||null,version:action==='allow'?2:1,confirmed:true})
+    $('pref-pdpa').checked=!!saved.timeline
     $('policy-error').textContent=''
   } catch {
     $('policy-error').textContent='บันทึกไม่ได้ กรุณาตรวจการเชื่อมต่อแล้วลองอีกครั้ง'
@@ -123,8 +151,7 @@ $('setup').onsubmit = async event => {
     $('greeting').textContent = [greeting, $('nickname').value.trim()].join(' ').trim()
     applyWeight($('first-weight').value.trim())
     termsAt = Date.now()
-    saveTimeline()
-    if (welcomeView) { if (initialView) initialView.value = welcomeView.value; initialView.onchange() }
+
     if (pendingCalculator) askPrivacy(true)
   } else if (consentAt) {
     consentAt = null
@@ -133,9 +160,9 @@ $('setup').onsubmit = async event => {
     showCalculator(false)
     setView('station')
   } else {
-    consentAt = Date.now()
-    saveTimeline()
-    showCalculator(true)
+    consentAt = true
+
+    if (pendingCalculator) showCalculator(true)
   }
 }
 
@@ -145,19 +172,9 @@ function initialize(profile) {
   termsAt = profile.terms === 1
   consentAt = profile.timeline === 1
   form.reset()
-  try {
-    applyWeight(profile.weight_kg)
-    const saved = JSON.parse(sessionStorage.getItem(key))
-    if (saved?.version === version && saved.owner === owner) {
-      if (termsAt && consentAt && saved.day === day && Array.isArray(saved.entries)) {
-        entries = saved.entries.filter(e => e && Number.isInteger(e.start) && Number.isInteger(e.end) &&
-          e.start >= 0 && e.end <= 1440 && e.start < e.end && Number.isFinite(e.rate) &&
-          e.rate > 0 && Number.isFinite(e.pm25) && e.pm25 >= 0)
-      }
-    }
-  } catch {}
-  saveTimeline()
-  renderOverview()
+  applyWeight(profile.weight_kg)
+  $('profile-height').value=profile.height_cm??''
+  hydrate(profile)
   const account = location.pathname === '/account'
   $('account').hidden=!account
   $('assessment').hidden=account
@@ -171,7 +188,7 @@ function resetDay() {
   entries = []
   selectedPeriod = -1
   $('start-time').value = ''
-  saveTimeline()
+
   renderOverview()
 }
 setInterval(() => { if (today() !== day) resetDay() }, 30000)
@@ -196,11 +213,9 @@ function renderOverview() {
     remove.textContent = 'ลบ'
     const range = clock(entry.start)+'–'+clock(entry.end)
     remove.setAttribute('aria-label', 'ลบช่วง '+range)
-    remove.onclick = () => {
-      entries = entries.filter(item => item !== entry)
-      selectedPeriod = -1
-      saveTimeline()
-      renderOverview()
+    remove.onclick = async () => {
+      try {hydrate(await member('remove',{day,uid:entry.uid}))}
+      catch {remove.textContent='ลองลบอีกครั้ง'}
     }
     const info = document.createElement('span')
     info.textContent = range+' น. · '+((entry.end-entry.start)/60*entry.rate*entry.pm25).toFixed(2)+' µg'
@@ -282,8 +297,8 @@ function renderOverview() {
   }))
 }
 function render() {
-  const r = results[place.selectedIndex]
-  const ready = freshHour(last) && r?.status === 'ok' && Number.isFinite(r.pm25)
+  const r = selectedArea()
+  const ready = freshHour(r?.at) && r?.status === 'ok' && Number.isFinite(r.pm25)
   form.querySelector('button').disabled = !ready
   $('scenario').textContent = ''
   $('result').textContent = '—'
@@ -313,7 +328,22 @@ form.oninput = () => {
   $('result').textContent = '—'
   $('scenario').textContent = 'กดคำนวณเพื่ออัปเดตผล'
 }
-place.onchange = render
+place.onchange = async () => {
+  $('manual').value=''
+  render()
+  try {await member('preferences',{area:place.value})} catch {$('time-error').textContent='ซิงก์พื้นที่ไม่ได้'}
+}
+$('manual').oninput=render
+function selectedArea(){
+  const r=results[place.selectedIndex]
+  const manual=r?.status==='missing'
+  $('manual-wrap').hidden=!manual
+  $('manual').required=manual
+  $('manual').disabled=!manual
+  if(manual && $('manual').value && $('manual').validity.valid)
+    return {...r,pm25:$('manual').valueAsNumber,status:'ok',name:r.name+' (กรอกเอง)'}
+  return r
+}
 form.onsubmit = async (e) => {
   e.preventDefault()
   try {
@@ -322,8 +352,8 @@ form.onsubmit = async (e) => {
   } catch { $('time-error').textContent='ตรวจสอบบัญชีไม่ได้';return }
   if (!consentAt) return askPrivacy(true)
   if (today() !== day) return resetDay()
-  const area = results[place.selectedIndex]
-  if(!freshHour(last)) { render(); load(); return }
+  const area = selectedArea()
+  if(!freshHour(area?.at)) { render(); load(); return }
   if (area?.status !== 'ok' || !form.checkValidity()) return
   const start = $('start-time').valueAsNumber / 60000
   const end = start + Math.round($('hours').valueAsNumber * 60)
@@ -335,10 +365,14 @@ form.onsubmit = async (e) => {
     $('time-error').textContent = 'เวลาซ้อนกับรายการเดิม กรุณาเปลี่ยนเวลาหรือลบรายการเดิม'
     return
   }
-  entries.push({start,end,rate:$('rate').valueAsNumber,pm25:area.pm25})
-  entries.sort((a,b) => a.start - b.start)
-  selectedPeriod = -1
-  saveTimeline()
+  try {
+    hydrate(await member('record',{day,start,end,rate:$('rate').valueAsNumber,pm25:area.pm25}))
+  } catch {
+    $('time-error').textContent='บันทึกไม่ได้ ตรวจสอบช่วงเวลาที่ซ้อนกันและการเชื่อมต่อ'
+    await refreshSession()
+    return
+  }
+  selectedPeriod=-1
   $('start-time').value = ''
   setView("estimate")
   showCalculator(false)
@@ -369,25 +403,23 @@ async function load() {
   if (loadingSnapshot) return
   loadingSnapshot = true
   try {
-    const res = await fetch('/api/v2/areas?source=air4thai', {
-      credentials: 'omit',
-      signal: AbortSignal.timeout(5000),
-    })
-    if (!res.ok) throw Error()
-    const data = validateAreas(await res.json())
-    if (data.source!=='air4thai' || !freshHour(data.observedAt)) throw Error()
+    const [grid,prov]=await Promise.allSettled(['/api/v2/areas?source=air4thai','/api/v2/provinces'].map(async path=>{
+      const res=await fetch(path,{credentials:'omit',signal:AbortSignal.timeout(8000)})
+      const d=await res.json()
+      if(!res.ok||d.source!=='air4thai'||!freshHour(d.observedAt))throw Error()
+      return path.includes('areas')?validateAreas(d):d
+    }))
+    const data=prov.value||grid.value
+    if(!data)throw Error()
     const statusEl = $('status')
     if (statusEl) {
       statusEl.textContent = new Date(data.observedAt).toLocaleString('th-TH', {dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Bangkok'})
     }
-    if (last === data.observedAt) return
-    last = data.observedAt
-    results = data.results.filter(row=>row.status==="ok")
-    const id = place.value || 'bkk-E6'
-    const previous = place.value
-    place.replaceChildren(
-      ...results.map((r) => new Option(r.name+" · "+r.lat.toFixed(3)+", "+r.lon.toFixed(3), r.id, false, r.id === id)),
-    )
+    last=data.observedAt
+    results=[...(prov.value?.results||[]).sort((a,b)=>a.name.localeCompare(b.name,'th')),...(grid.value?.results||[]).filter(r=>r.status==='ok')].map(r=>({...r,at:r.id.startsWith('th-')?prov.value.observedAt:grid.value.observedAt}))
+    const id=place.value||preferred||'th-10'
+    const previous=place.value
+    place.replaceChildren(...results.map(r=>new Option(r.name+(r.count===undefined?' · กรุงเทพฯ':r.count?' · เฉลี่ย 24 ชม. จาก '+r.count+' สถานี':' · ไม่มีสถานีในรอบนี้'),r.id,false,r.id===id)))
     if (previous && previous!==place.value) place.selectedIndex=-1
     render()
   } catch {
@@ -444,6 +476,7 @@ stationSelect.onchange = () => {
   showStation()
 }
 function showStation() {
+  if (!$('overview')) return
   const station = report?.readings.find(s => s.id === stationId)
   const age = Date.now() - report?.time
   const fresh = age >= 0 && age < 2 * 3600000

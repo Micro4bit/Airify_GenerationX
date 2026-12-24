@@ -50,19 +50,21 @@ async function member(action, fields={}) {
   return result.json()
 }
 const bodyKey = 'airify.measurements'
-function saveBody(prefix) {
-  const weight = $(prefix+'-weight').value
-  const height = $(prefix+'-height').value
-  $('kg').value = $('kg').defaultValue = weight
-  try {
-    if (!weight && !height) sessionStorage.removeItem(bodyKey)
-    else sessionStorage.setItem(bodyKey, JSON.stringify({owner,weight,height}))
-    return true
-  } catch { return false }
+function applyWeight(weight) {
+  const w = weight === null || weight === undefined ? '' : String(weight)
+  $('profile-weight').value = $('first-weight').value = $('kg').value = $('kg').defaultValue = w
 }
-$('body-profile').onsubmit = event => {
+$('body-profile').onsubmit = async event => {
   event.preventDefault()
-  $('account-status').textContent = saveBody('profile') ? 'บันทึกแล้ว' : 'บันทึกไม่ได้'
+  const raw = $('profile-weight').value.trim()
+  const weight_kg = raw === '' ? null : Number(raw)
+  try {
+    const updated = await member('profile', { weight_kg })
+    applyWeight(updated.weight_kg)
+    $('account-status').textContent = 'บันทึกน้ำหนักในฐานข้อมูลแล้ว'
+  } catch {
+    $('account-status').textContent = 'บันทึกไม่ได้ กรุณาลองใหม่'
+  }
 }
 const key = 'airify.timeline'
 const version = 1
@@ -86,7 +88,7 @@ function askPrivacy(openCalculator = false) {
   pendingCalculator = openCalculator
   const basic = !termsAt
   $('basic').hidden = !basic
-  $('first-weight').disabled = $('first-height').disabled = !basic
+  $('first-weight').disabled = !basic
   $('notice').hidden = basic
   $('terms').required = basic
   $('terms').checked = $('agree').checked = false
@@ -112,7 +114,7 @@ $('setup').onsubmit = async event => {
   $('accept').disabled = $('decline').disabled = true
   try {
     const action=!termsAt?'accept':consentAt?'withdraw':'allow'
-    await member(action,{nickname:$('nickname').value.trim(),version:1,confirmed:true})
+    await member(action,{nickname:$('nickname').value.trim(),weight_kg:!termsAt&&$('first-weight').value.trim()!==''?Number($('first-weight').value.trim()):undefined,version:1,confirmed:true})
     $('policy-error').textContent=''
   } catch {
     $('policy-error').textContent='บันทึกไม่ได้ กรุณาตรวจการเชื่อมต่อแล้วลองอีกครั้ง'
@@ -123,7 +125,7 @@ $('setup').onsubmit = async event => {
   dialog.close()
   if (!termsAt) {
     $('greeting').textContent = [greeting, $('nickname').value.trim()].join(' ').trim()
-    saveBody('first')
+    applyWeight($('first-weight').value.trim())
     termsAt = Date.now()
     saveTimeline()
     initialView.value = welcomeView.value
@@ -149,11 +151,7 @@ function initialize(profile) {
   consentAt = profile.timeline === 1
   form.reset()
   try {
-    const measurements = JSON.parse(sessionStorage.getItem(bodyKey))
-    if (measurements?.owner === owner) {
-      $('profile-weight').value = $('first-weight').value = $('kg').value = $('kg').defaultValue = measurements.weight
-      $('profile-height').value = $('first-height').value = measurements.height
-    } else sessionStorage.removeItem(bodyKey)
+    applyWeight(profile.weight_kg)
     const saved = JSON.parse(sessionStorage.getItem(key))
     if (saved?.version === version && saved.owner === owner) {
       if (termsAt && consentAt && saved.day === day && Array.isArray(saved.entries)) {
@@ -427,12 +425,13 @@ if ($('reload')) $('reload').onclick = load
 // PM2.5 only, in µg/m³, from the current Air4Thai AQILast station report.
 // Never classify the calculator's single-hour examples or a personal dose.
 const bands = [
-  [15, 'ดีมาก', '#229aff', '#dff2ff', '0–15.0', 'M-27 13Q-22 23 -17 13Z'],
-  [25, 'ดี', '#14b78b', '#d5f9ec', '15.1–25.0', 'M-26 14Q-22 20 -18 14'],
-  [37.5, 'ปานกลาง', '#f7bf27', '#fff2bb', '25.1–37.5', 'M-26 16H-18'],
-  [75, 'เริ่มมีผลกระทบต่อสุขภาพ', '#ff882f', '#ffe6cd', '37.6–75.0', 'M-27 18Q-22 11 -17 18'],
-  [Infinity, 'มีผลกระทบต่อสุขภาพ', '#ec4156', '#ffdee4', '75.1 ขึ้นไป', 'M-27 19Q-22 8 -17 19Z'],
+  [15, 'ดีมาก', '#229aff', '#dff2ff', '0–15.0', 'M-27 13Q-22 23 -17 13Z', 'อากาศดีมาก เหมาะสำหรับกิจกรรมกลางแจ้งทุกประเภทและออกกำลังกายได้ตามปกติ'],
+  [25, 'ดี', '#14b78b', '#d5f9ec', '15.1–25.0', 'M-26 14Q-22 20 -18 14', 'คุณภาพอากาศดี สามารถทำกิจกรรมกลางแจ้งได้ตามปกติ'],
+  [37.5, 'ปานกลาง', '#f7bf27', '#fff2bb', '25.1–37.5', 'M-26 16H-18', 'เริ่มมีฝุ่นสะสม บุคคลทั่วไปทำกิจกรรมได้ตามปกติ แต่กลุ่มเสี่ยงควรสังเกตอาการและลดเวลากลางแจ้งหากอยู่นาน'],
+  [75, 'เริ่มมีผลกระทบต่อสุขภาพ', '#ff882f', '#ffe6cd', '37.6–75.0', 'M-27 18Q-22 11 -17 18', 'ควรลดกิจกรรมกลางแจ้งที่ใช้แรงมาก และสวมหน้ากากป้องกันฝุ่นเมื่อออกนอกอาคาร'],
+  [Infinity, 'มีผลกระทบต่อสุขภาพ', '#ec4156', '#ffdee4', '75.1 ขึ้นไป', 'M-27 19Q-22 8 -17 19Z', 'หลีกเลี่ยงกิจกรรมกลางแจ้ง สวมหน้ากาก N95 / KF94 ทุกครั้งเมื่อออกนอกบ้าน และเปิดเครื่องฟอกอากาศ'],
 ]
+let openInfoIndex = -1
 const stationSelect = $('station-select')
 let report
 let stationId = 'bkp114t'
@@ -473,7 +472,8 @@ function showStation() {
   mood.setAttribute('stroke',color)
   const gauge = $('air-gauge')
   gauge.replaceChildren()
-  $('air-scale').replaceChildren(...bands.map(([,name,paint,,range],index) => {
+  const activeInfo = openInfoIndex >= 0 ? openInfoIndex : level
+  $('air-scale').replaceChildren(...bands.map(([,name,paint,,range,,desc],index) => {
     const arc = document.createElementNS(gauge.namespaceURI,'circle')
     arc.setAttribute('r',122)
     arc.setAttribute('pathLength',100)
@@ -483,14 +483,34 @@ function showStation() {
     arc.setAttribute('opacity',level === index ? 1 : .32)
     arc.setAttribute('transform','rotate('+(index*54+5.4)+')')
     gauge.append(arc)
+    const wrap = document.createElement('div')
+    wrap.className = 'air-scale-item'
+    wrap.setAttribute('aria-current',String(index === level))
     const row = document.createElement('div')
-    row.setAttribute('aria-current',String(index === level))
+    row.className = 'air-scale-row'
     const dot = document.createElement('i')
     dot.style.background = paint
+    const infoBtn = document.createElement('button')
+    infoBtn.type = 'button'
+    infoBtn.className = 'air-info-btn'
+    infoBtn.setAttribute('aria-label','ความหมายของระดับ ' + name)
+    infoBtn.setAttribute('aria-expanded',String(activeInfo === index))
+    infoBtn.textContent = 'i'
+    infoBtn.onclick = () => {
+      openInfoIndex = activeInfo === index ? -2 : index
+      showStation()
+    }
     const limits = document.createElement('b')
     limits.textContent = range
-    row.append(dot,name,limits)
-    return row
+    row.append(dot,name,infoBtn,limits)
+    wrap.append(row)
+    if (activeInfo === index && desc) {
+      const tip = document.createElement('p')
+      tip.className = 'air-info-desc'
+      tip.textContent = desc
+      wrap.append(tip)
+    }
+    return wrap
   }))
 }
 async function loadStations() {

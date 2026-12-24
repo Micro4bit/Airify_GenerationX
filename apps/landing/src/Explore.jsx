@@ -17,7 +17,7 @@ export default function Explore() {
   const inputs = [
     [MapPin, t("พื้นที่", "Location"), t("คำนวณค่าฝุ่นในพื้นที่ของคุณจาก GPS", "Check local PM2.5 using GPS")],
     [Clock, t("เวลา", "Time"), t("ติดตามไทม์ไลน์ของคุณในทุกพื้นที่เสี่ยง", "Track time in affected areas")],
-    [Weight, t("น้ำหนักและส่วนสูง", "Weight and height"), t("น้ำหนักและส่วนสูงใช้บอกความเสี่ยงได้", "Personalize your estimate")],
+    [Weight, t("น้ำหนักตัว", "Body weight"), t("ใช้น้ำหนักตัวเพื่อประเมินความเสี่ยง", "Personalize your estimate")],
     [Wind, t("ผลการประเมิน", "Results"), t("ระบุปริมาณมลพิษที่อาจได้รับต่อชั่วโมง", "See estimated exposure per hour")],
   ]
   return <section className="explore" aria-labelledby="explore-title">

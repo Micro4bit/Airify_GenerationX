@@ -45,7 +45,7 @@ try {
         header('Location: ' . SITE . '/', true, 302);
         exit;
     }
-    if (preg_match('~^/api/member/(signup|resend|verify|login|logout|profile|session|accept|allow|withdraw)$~D',$path,$matches)) {
+    if (preg_match('~^/api/member/(signup|resend|verify|login|logout|profile|record|remove|preferences|session|accept|allow|withdraw)$~D',$path,$matches)) {
         require dirname(__DIR__).'/member.php';
         member($matches[1]);
     }
@@ -59,10 +59,14 @@ try {
         readfile(dirname(__DIR__).(in_array($path,['/account','/health','/dashboard'],true)?'/dashboard.html':'/web.html'));
         exit;
     }
-    if ($path==='/data/air-stations.json') {
+    if (in_array($path,['/data/air-stations.json','/api/v2/provinces'],true)) {
         $raw=file_get_contents(dirname(__DIR__).'/state/stations.json');
         $age=time()-intdiv(json_decode($raw,true)['time'],1000);
         if ($age<0 || $age>=MAX_AGE) fail(503,'No fresh stations');
+        if ($path==='/api/v2/provinces') {
+            require dirname(__DIR__).'/provinces.php';
+            reply(200, provincial(json_decode($raw,true)));
+        }
         serveSnapshot($raw,MAX_AGE-$age);
     }
     [$timestamp, $current] = savedHour(CACHE);

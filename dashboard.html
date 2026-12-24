@@ -133,7 +133,7 @@
           <p>อากาศที่หายใจเข้ารวม <b id="air-volume">—</b></p>
           <div id="entries"></div>
           <button class="adjust">เพิ่มช่วงเวลา</button>
-          <p class="ring-note">บันทึกด้วยตัวเองในแท็บนี้ · เวลาไทย<br>ใช้ค่าประมาณจาก Air4Thai รอบล่าสุดสำหรับช่วงที่เลือก</p>
+          <p class="ring-note">ไทม์ไลน์วันนี้ · เวลาไทย<br>ใช้ค่าฝุ่นจาก Air4Thai หรือค่าที่คุณกรอกสำหรับแต่ละช่วงเวลา</p>
         </article>
       </div>
     </div>
@@ -157,7 +157,7 @@
         </button>
         <form id="inputs">
           <h2>ข้อมูลการรับสัมผัส</h2>
-        <label>เลือกพื้นที่<select id="place" required></select></label>
+        <label>เลือกพื้นที่<select id="place" required></select></label><label hidden id="manual-wrap">กรอกค่าฝุ่นเฉลี่ย 24 ชม. ที่วัดได้เอง (µg/m³)<input id="manual" type="number" min="0" max="9999" step="0.1"></label>
         <p class="meta" id="status"></p><p class="meta" id="summary"></p>
 
           <label
@@ -222,10 +222,10 @@
 
         <form id="body-profile">
           <div class="measurements">
-            <label>น้ำหนัก (กก.)<input type="number" inputmode="decimal" id="profile-weight" min="0.1" max="500" step="0.1"></label>
+            <label>น้ำหนัก (กก.)<input type="number" inputmode="decimal" id="profile-weight" min="0.1" max="500" step="0.1"></label><label>ส่วนสูง (ซม. ไม่บังคับ)<input type="number" id="profile-height" min="1" max="300" step="0.1"></label>
           </div>
-          <p>บันทึกน้ำหนักไว้กับบัญชีของคุณในฐานข้อมูล</p>
-          <button>บันทึกน้ำหนัก</button>
+          <p>บันทึกข้อมูลไว้กับบัญชีของคุณในฐานข้อมูล</p>
+          <button>บันทึกข้อมูล</button>
         </form>
         <p id="account-status" role="status"></p>
         <p id="account-error" role="alert"></p>
@@ -237,10 +237,10 @@
         <h2 id="pdpa-title" class="acct-section-title">ความเป็นส่วนตัว (PDPA)</h2>
         <label class="acct-switch-row">
           <span class="acct-switch-copy">
-            <strong>อนุญาตให้จัดเก็บและประมวลผลข้อมูล</strong>
+            <strong>ซิงก์ไทม์ไลน์</strong>
             <small>ใช้คำนวณความเสี่ยงและสรุปสุขภาพตาม พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล (PDPA)</small>
           </span>
-          <input type="checkbox" class="acct-toggle" id="pref-pdpa" checked>
+          <input type="checkbox" class="acct-toggle" id="pref-pdpa">
         </label>
         <div class="acct-divider"></div>
         <label class="acct-switch-row">
@@ -248,7 +248,7 @@
             <strong>อนุญาตให้ติดตามตำแหน่ง (GPS)</strong>
             <small>ใช้ค้นหาเขตที่อยู่ใกล้ที่สุดและแสดงค่าฝุ่นอัตโนมัติ</small>
           </span>
-          <input type="checkbox" class="acct-toggle" id="pref-gps" checked>
+          <input type="checkbox" class="acct-toggle" id="pref-gps">
         </label>
       </section>
 
@@ -267,7 +267,7 @@
             <strong>แจ้งเตือนระดับความเสี่ยง</strong>
             <small>ทำงานร่วมกับ GPS — แจ้งเตือนเมื่อระดับความเสี่ยงปอดเพิ่มสูงขึ้น</small>
           </span>
-          <input type="checkbox" class="acct-toggle" id="pref-risk-alert" checked>
+          <input type="checkbox" class="acct-toggle" id="pref-risk-alert">
         </label>
         <div class="acct-divider"></div>
         <div class="acct-info-row">
@@ -286,19 +286,19 @@
         <label>ชื่อเล่น (ไม่บังคับ)<input type="text" id="nickname" maxlength="24" autocomplete="off" placeholder="อยากให้เราเรียกคุณว่าอะไร"></label>
         <p>ชื่อเล่นเก็บในบัญชีเพื่อใช้ทักทายคุณ</p>
         <div class="measurements">
-          <label>น้ำหนัก (กก.)<input type="number" inputmode="decimal" id="first-weight" required min="0.1" max="500" step="0.1" placeholder="เช่น 65"></label>
+          <label>น้ำหนัก (กก.)<input type="number" inputmode="decimal" id="first-weight" required min="0.1" max="500" step="0.1" placeholder="เช่น 65"></label><label>ส่วนสูง (ซม. ไม่บังคับ)<input type="number" id="first-height" min="1" max="300" step="0.1"></label>
         </div>
 
-        <p>Airify เก็บอีเมล ชื่อเล่น น้ำหนัก และประวัติการยอมรับไว้กับบัญชีในฐานข้อมูล จนกว่าจะลบบัญชี</p><details><summary>ข้อตกลงการใช้งาน</summary>
+        <p>Airify เก็บอีเมล ชื่อเล่น น้ำหนัก ส่วนสูง และประวัติการยอมรับไว้กับบัญชีในฐานข้อมูล จนกว่าจะลบบัญชี</p><details><summary>ข้อตกลงการใช้งาน</summary>
           <p>Airify ใช้ข้อมูลอากาศและข้อมูลที่คุณกรอกเพื่อประมาณการรับฝุ่น ผลที่ได้ใช้เป็นข้อมูลประกอบเท่านั้น ไม่ใช่ผลตรวจสุขภาพหรือการวินิจฉัยโรค กรอกเฉพาะข้อมูลของคุณเอง</p>
         </details>
         <label class="permission"><input type="checkbox" id="terms" required>ฉันยอมรับข้อตกลงการใช้งาน</label>
       </div>
       <div id="notice" hidden>
         <p>Airify ใช้เวลาเริ่ม ระยะเวลา อัตราการหายใจ และค่า PM2.5 ของพื้นที่ที่เลือก เพื่อสรุปการรับฝุ่นในแต่ละช่วงของวัน</p>
-        <p>เก็บวันที่ เวลาเริ่ม–สิ้นสุด อัตราการหายใจ และค่าฝุ่นในแท็บนี้จนเปลี่ยนวันตามเวลาไทยหรือสิ้นสุดเซสชัน ใช้น้ำหนักคำนวณบนหน้าจอเท่านั้น ไม่บันทึกน้ำหนักหรือพิกัด GPS ลงไทม์ไลน์</p>
+        <p>เมื่อยินยอม Airify จะซิงก์เวลาเริ่มและสิ้นสุด อัตราการหายใจ และค่า PM2.5 ผ่านบัญชี HostAtom เฉพาะวันนี้ตามเวลาไทย ล้างรายการวันก่อนในการอัปเดตระบบรอบถัดไป</p>
         <details><summary>การจัดเก็บและสิทธิของคุณ</summary>
-          <p>รายการนี้ไม่ส่งไปยังเซิร์ฟเวอร์หรือบุคคลอื่น ดูและลบทีละรายการในไทม์ไลน์ หากต้องการแก้ไขให้ลบแล้วเพิ่มใหม่ ถอนความยินยอมและลบทั้งหมดได้ที่ ตั้งค่า › ความเป็นส่วนตัวและไทม์ไลน์</p>
+          <p>ลบรายการได้ในไทม์ไลน์ ถอนความยินยอมในหน้าบัญชีเพื่อลบรายการทั้งหมด ไม่มีการส่งพิกัด GPS</p>
           <p>บันทึกเวอร์ชันและเวลาที่ตอบรับในบัญชีที่ HostAtom การถอนมีผลต่อการใช้งานต่อจากนี้ คุณยังดูอากาศได้ตามปกติ</p>
         </details>
         <label class="permission" id="opt-in"><input type="checkbox" id="agree">ฉันยินยอมให้ Airify ใช้ข้อมูลร่างกายและบันทึกไทม์ไลน์ตามที่อธิบายไว้</label>
@@ -306,7 +306,7 @@
       <button type="button" id="decline">ปิด</button><p role="alert" id="policy-error"></p><button id="accept">ดำเนินการต่อ</button>
     </form>
   </dialog>
-  <script type="module" src="/app.js?v=20261224sync1"></script>
+  <script type="module" src="/app.js?v=20261224sync2"></script>
 
   </body>
 </html>

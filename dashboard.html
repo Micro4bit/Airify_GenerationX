@@ -157,7 +157,9 @@
         </button>
         <form id="inputs">
           <h2>ข้อมูลการรับสัมผัส</h2>
-        <label>เลือกพื้นที่<select id="place" required></select></label><label hidden id="manual-wrap">กรอกค่าฝุ่นเฉลี่ย 24 ชม. ที่วัดได้เอง (µg/m³)<input id="manual" type="number" min="0" max="9999" step="0.1"></label>
+        <label>เลือกพื้นที่<select id="place" required></select></label>
+        <p id="station-gap" role="status" hidden>ไม่มีสถานีตรวจวัดคุณภาพอากาศในพื้นที่ที่รายงานค่าในรอบนี้</p>
+        <label hidden id="manual-wrap">กรอกค่าฝุ่นเฉลี่ย 24 ชม. ที่วัดได้เอง (µg/m³)<input id="manual" type="number" min="0" max="9999" step="0.1"></label>
         <p class="meta" id="status"></p><p class="meta" id="summary"></p>
 
           <label
@@ -306,7 +308,7 @@
       <button type="button" id="decline">ปิด</button><p role="alert" id="policy-error"></p><button id="accept">ดำเนินการต่อ</button>
     </form>
   </dialog>
-  <script type="module" src="/app.js?v=20261224sync2"></script>
+  <script type="module" src="/app.js?v=20261224sync3"></script>
 
   </body>
 </html>

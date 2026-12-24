@@ -336,6 +336,14 @@ export default function LoginPage({ onBack, onLoginSuccess }) {
                       if (passwordRef.current) passwordRef.current.value = ''
                       ;(passwordRef.current || inputRef.current)?.focus()
                     }}>{register ? t('เข้าสู่ระบบ','Log in') : t('ลงทะเบียน','Sign up')}</button>
+                    {!register && (
+                      <>
+                        {' · '}
+                        <button type="button" disabled={loading} className="fl-register-accent" onClick={() => {
+                          setError(t('ระบบรีเซ็ตรหัสผ่านทางอีเมลกำลังเปิดใช้งานเร็วๆ นี้', 'Email password reset is coming soon.'))
+                        }}>{t('ลืมรหัสผ่าน', 'Forgot password?')}</button>
+                      </>
+                    )}
                   </p>
                 </div>
               </form>

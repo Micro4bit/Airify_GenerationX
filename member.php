@@ -16,6 +16,32 @@ function query(\PDO $db, string $sql, array $params=[]): \PDOStatement {
     return $statement;
 }
 
+function sendVerification(string $email, string $otp): bool {
+    $path = dirname(__DIR__).'/.airify-gx-resend';
+    $key = getenv('RESEND_API_KEY') ?: '';
+    if ($key === '' && is_file($path) && (fileperms($path) & 0777) === 0600) {
+        $key = trim((string)file_get_contents($path));
+    }
+    if (!preg_match('/^re_[a-zA-Z0-9_-]+$/D', $key)) return false;
+    $request = curl_init('https://api.resend.com/emails');
+    curl_setopt_array($request, [
+        CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 10,
+        CURLOPT_USERAGENT => 'Airify/1.0',
+        CURLOPT_HTTPHEADER => ['Authorization: Bearer '.$key, 'Content-Type: application/json'],
+        CURLOPT_POSTFIELDS => json_encode([
+            'from'=>'Airify <noreply@airify.micro4bit.com>',
+            'to'=>[$email],
+            'subject'=>'รหัสยืนยันบัญชี Airify',
+            'text'=>"รหัสยืนยันของคุณคือ $otp\nรหัสมีอายุ 10 นาที โปรดอย่าแชร์รหัสนี้กับผู้อื่น\nหากคุณไม่ได้สมัคร Airify ให้ละเว้นอีเมลนี้"
+        ], JSON_THROW_ON_ERROR)
+    ]);
+    $response = curl_exec($request);
+    $status = curl_getinfo($request, CURLINFO_RESPONSE_CODE);
+    $id = is_string($response) ? (json_decode($response, true)['id'] ?? null) : null;
+    return $status >= 200 && $status < 300 && is_string($id) && $id !== '';
+}
+
 function member(string $action): never {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ($_SERVER['HTTP_ORIGIN'] ?? '') !== SITE ||
         ($_SERVER['CONTENT_TYPE'] ?? '') !== 'application/json' || ($_SERVER['HTTP_X_AIRIFY'] ?? '') !== '1') fail(403,'Forbidden');
@@ -56,7 +82,10 @@ function member(string $action): never {
             $otp=(string)random_int(100000,999999);
             $digest=hash_hmac('sha256',$otp,$pending['nonce']);
             query($db,'REPLACE INTO gx_pending (email,digest,expires) VALUES (?,?,?)',[$email,$digest,$now+600]);
-            if (!mail($email,'Airify verification code',"Airify code: $otp\nExpires in 10 minutes. Never share this code.",'From: Airify <noreply@micro4bit.com>')) fail(503,'Mail unavailable');
+            if (!sendVerification($email, $otp)) {
+                query($db,'DELETE FROM gx_pending WHERE email=? AND digest=?',[$email,$digest]);
+                fail(503,'Mail unavailable');
+            }
             reply(200,['ok'=>true]);
         }
         if ($action==='verify') {

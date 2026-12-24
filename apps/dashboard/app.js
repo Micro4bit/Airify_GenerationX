@@ -74,7 +74,6 @@ let consentAt = null
 let pendingCalculator = false
 const dialog = $('privacy')
 const welcomeView = $('welcome-view')
-welcomeView.replaceChildren(...Array.from($('initial-view').options, option => option.cloneNode(true)))
 
 function saveTimeline() {
   try {
@@ -105,13 +104,10 @@ function askPrivacy(openCalculator = false) {
 $('privacy-button').onclick = () => askPrivacy(true)
 dialog.oncancel = e => { if ($('accept').disabled) e.preventDefault() }
 dialog.onclose = () => { $('nickname').value = '' }
-$('decline').onclick = () => {
-  dialog.close()
-  if (!consentAt) setView('station')
-}
+if ($('decline')) $('decline').onclick = () => { dialog.close(); if (!consentAt) setView('station') }
 $('setup').onsubmit = async event => {
   event.preventDefault()
-  $('accept').disabled = $('decline').disabled = true
+  $('accept').disabled = true; if ($('decline')) $('decline').disabled = true
   try {
     const action=!termsAt?'accept':consentAt?'withdraw':'allow'
     await member(action,{nickname:$('nickname').value.trim(),weight_kg:!termsAt&&$('first-weight').value.trim()!==''?Number($('first-weight').value.trim()):undefined,version:1,confirmed:true})
@@ -120,7 +116,7 @@ $('setup').onsubmit = async event => {
     $('policy-error').textContent='บันทึกไม่ได้ กรุณาตรวจการเชื่อมต่อแล้วลองอีกครั้ง'
     return
   } finally {
-    $('accept').disabled = $('decline').disabled = false
+    $('accept').disabled = false; if ($('decline')) $('decline').disabled = false
   }
   dialog.close()
   if (!termsAt) {
@@ -128,8 +124,7 @@ $('setup').onsubmit = async event => {
     applyWeight($('first-weight').value.trim())
     termsAt = Date.now()
     saveTimeline()
-    initialView.value = welcomeView.value
-    initialView.onchange()
+    if (welcomeView) { initialView.value = welcomeView.value; initialView.onchange() }
     if (pendingCalculator) askPrivacy(true)
   } else if (consentAt) {
     consentAt = null

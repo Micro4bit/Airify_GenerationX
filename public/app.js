@@ -124,17 +124,16 @@ function askPrivacy(openCalculator = false) {
   $('privacy-title').textContent = basic ? 'ข้อมูลพื้นฐาน' : consentAt ? 'จัดการข้อมูลไทม์ไลน์' : 'ก่อนบันทึกไทม์ไลน์'
   $('accept').classList.toggle('withdraw', !!consentAt)
   $('accept').textContent = basic ? 'ดำเนินการต่อ' : consentAt ? 'ถอนความยินยอมและลบไทม์ไลน์' : 'ยินยอมและกรอกข้อมูล'
-  $('decline').textContent = consentAt ? 'ปิด' : 'ดูอากาศอย่างเดียว'
   dialog.showModal()
   dialog.scrollTop = 0
 }
 if ($('privacy-button')) $('privacy-button').onclick = () => askPrivacy(false)
 dialog.oncancel = e => { if ($('accept').disabled) e.preventDefault() }
 dialog.onclose = () => { $('nickname').value = '' }
-if ($('decline')) $('decline').onclick = () => { dialog.close(); if (!consentAt) setView('station') }
+$('setup-close').onclick = () => dialog.close()
 $('setup').onsubmit = async event => {
   event.preventDefault()
-  $('accept').disabled = true; if ($('decline')) $('decline').disabled = true
+  $('accept').disabled = true; $('setup-close').disabled = true
   try {
     const action=!termsAt?'accept':consentAt?'withdraw':'allow'
     const saved=await member(action,{nickname:$('nickname').value.trim(),weight_kg:!termsAt&&$('first-weight').value.trim()!==''?Number($('first-weight').value.trim()):undefined,height_cm:Number($('first-height').value)||null,version:action==='allow'?2:1,confirmed:true})
@@ -144,7 +143,7 @@ $('setup').onsubmit = async event => {
     $('policy-error').textContent='บันทึกไม่ได้ กรุณาตรวจการเชื่อมต่อแล้วลองอีกครั้ง'
     return
   } finally {
-    $('accept').disabled = false; if ($('decline')) $('decline').disabled = false
+    $('accept').disabled = false; $('setup-close').disabled = false
   }
   dialog.close()
   if (!termsAt) {

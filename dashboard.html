@@ -7,7 +7,7 @@
     <title>การรับสัมผัสฝุ่น · Airify</title>
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/account.css" />
-    <link rel="stylesheet" href="/dashboard.css" />
+    <link rel="stylesheet" href="/dashboard.css?v=20261224sync4" />
   </head>
   <body hidden>
   <header class="user rail">
@@ -282,6 +282,9 @@
   <p id="account-flash" class="user" role="status"></p>
   <dialog id="privacy" aria-labelledby="privacy-title">
     <form id="setup">
+      <button type="button" id="setup-close" aria-label="ปิด">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
       <strong>Airify</strong>
       <h2 id="privacy-title">ข้อมูลพื้นฐาน</h2>
       <div id="basic">
@@ -305,10 +308,10 @@
         </details>
         <label class="permission" id="opt-in"><input type="checkbox" id="agree">ฉันยินยอมให้ Airify ใช้ข้อมูลร่างกายและบันทึกไทม์ไลน์ตามที่อธิบายไว้</label>
       </div>
-      <button type="button" id="decline">ปิด</button><p role="alert" id="policy-error"></p><button id="accept">ดำเนินการต่อ</button>
+      <p role="alert" id="policy-error"></p><button id="accept">ดำเนินการต่อ</button>
     </form>
   </dialog>
-  <script type="module" src="/app.js?v=20261224sync3"></script>
+  <script type="module" src="/app.js?v=20261224sync4"></script>
 
   </body>
 </html>

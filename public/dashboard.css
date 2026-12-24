@@ -203,6 +203,7 @@ body:has(#assessment:not([hidden])) {--primary:#6242f5;--ink:#172233;min-height:
 #setup select {margin-top:6px}
 #setup .permission {display:flex;align-items:flex-start;gap:10px;margin:16px 0 6px;cursor:pointer}
 #setup input[type=checkbox] {flex:none;width:20px;height:20px;min-height:0;margin:2px 0;accent-color:#007b66;appearance:auto}
+#setup #setup-close {position:absolute;top:8px;right:8px;display:grid;place-items:center;width:44px;min-height:44px;padding:0;background:transparent;cursor:pointer}
 #setup #accept {background:#007b66;color:white}
 #setup #accept.withdraw {background:#b52d43}
 #setup [hidden] {display:none}

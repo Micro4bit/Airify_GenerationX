@@ -11,6 +11,12 @@
     "plugins": [
       "expo-secure-store",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Airify ใช้ตำแหน่งของคุณเพื่อแสดงพื้นที่และประเมินความเสี่ยงจากฝุ่น PM2.5 ในบริเวณใกล้เคียง"
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {

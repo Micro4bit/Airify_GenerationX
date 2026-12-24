@@ -795,16 +795,26 @@ if (
   }
   refresh()
   watchFile(file, { interval: 1000 }, refresh)
-    for (const [app, port] of [
-      ['core', 4100],
-      ['user', 4200],
-    ]) {
-      endpoint(app, () => current, { auth, areas }).listen(
-        port,
+    const coreUiEnabled = process.env.AFGX_CORE_UI_ENABLED === 'true'
+    if (coreUiEnabled) {
+      const corePort = Number(process.env.AFGX_CORE_PORT || 4100)
+      endpoint('core', () => current, { auth, areas }).listen(
+        corePort,
         '127.0.0.1',
         () =>
-          console.log(app, 'http://127.0.0.1:' + port, `(mode=${auth.mode})`),
+          console.log('core', 'http://127.0.0.1:' + corePort, `(mode=${auth.mode})`),
+      )
+    } else {
+      console.log(
+        'core UI disabled by owner directive (scheduled to open on 25 December; CoreEngine remains active)',
       )
     }
+    const userPort = Number(process.env.AFGX_USER_PORT || 4200)
+    endpoint('user', () => current, { auth, areas }).listen(
+      userPort,
+      '127.0.0.1',
+      () =>
+        console.log('user', 'http://127.0.0.1:' + userPort, `(mode=${auth.mode})`),
+    )
 }
 }

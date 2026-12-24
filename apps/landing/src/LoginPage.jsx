@@ -166,6 +166,7 @@ export default function LoginPage({ onBack, onLoginSuccess }) {
         signal:AbortSignal.timeout(15000)
       })
       if (response.status === 429) return setError(t('ทำรายการบ่อยเกินไป กรุณาลองอีกครั้งใน 10 นาที','Please retry in 10 minutes.'))
+      if (response.status === 404) return setError(t('ไม่พบบัญชีนี้ กรุณาลงทะเบียนก่อน','Account not found. Please sign up first.'))
       if (response.status === 409) return setError(t('มีบัญชีนี้แล้ว กรุณาเข้าสู่ระบบ','Account exists. Please log in.'))
       if (response.status === 401) return setError(action==='verify' ? t('รหัสไม่ถูกต้องหรือหมดอายุ','Invalid or expired code') : t('อีเมลหรือรหัสผ่านไม่ถูกต้อง','Invalid email or password'))
       if (!response.ok) return setError(unavailable)

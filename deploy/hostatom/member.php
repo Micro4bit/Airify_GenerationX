@@ -106,7 +106,11 @@ function member(string $action): never {
             if (!$created) fail(409,'Already registered');
         } else {
             $row=query($db,'SELECT id,passhash FROM gx_members WHERE email=?',[$email])->fetch();
-            if (strlen($pass)>72 || !password_verify($pass,$row['passhash']??'$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.') || !$row) fail(401,'Invalid credentials');
+            if (!$row) {
+                password_verify($pass,'$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.');
+                fail(404,'Account not found');
+            }
+            if (strlen($pass)>72 || !password_verify($pass,$row['passhash'])) fail(401,'Invalid credentials');
             $id=(int)$row['id'];
         }
         session_regenerate_id(true);

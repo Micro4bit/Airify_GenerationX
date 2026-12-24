@@ -101,7 +101,7 @@ function askPrivacy(openCalculator = false) {
   dialog.showModal()
   dialog.scrollTop = 0
 }
-$('privacy-button').onclick = () => askPrivacy(true)
+if ($('privacy-button')) $('privacy-button').onclick = () => askPrivacy(true)
 dialog.oncancel = e => { if ($('accept').disabled) e.preventDefault() }
 dialog.onclose = () => { $('nickname').value = '' }
 if ($('decline')) $('decline').onclick = () => { dialog.close(); if (!consentAt) setView('station') }
@@ -124,7 +124,7 @@ $('setup').onsubmit = async event => {
     applyWeight($('first-weight').value.trim())
     termsAt = Date.now()
     saveTimeline()
-    if (welcomeView) { initialView.value = welcomeView.value; initialView.onchange() }
+    if (welcomeView) { if (initialView) initialView.value = welcomeView.value; initialView.onchange() }
     if (pendingCalculator) askPrivacy(true)
   } else if (consentAt) {
     consentAt = null
@@ -534,6 +534,7 @@ const settings = $('settings-button')
 const menu = $('settings-menu')
 const initialView = $('initial-view')
 function toggleSettings(open) {
+  if (!settings || !menu) return
   settings.setAttribute('aria-expanded', String(open))
   menu.hidden = !open
 }
@@ -548,7 +549,7 @@ document.addEventListener('focusin', event => {
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !menu.hidden) {
     toggleSettings(false)
-    settings.focus()
+    if (settings) settings.focus()
   }
 })
 try {
@@ -557,7 +558,7 @@ try {
     setView('estimate')
   }
 } catch {}
-initialView.onchange = () => {
+if (initialView) initialView.onchange = () => {
   try { localStorage.setItem('airify.initialView', initialView.value) } catch {}
   toggleSettings(false)
   showCalculator(false)

@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <title>การรับสัมผัสฝุ่น · Airify</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/account.css" />
+    <link rel="stylesheet" href="/dashboard.css" />
+  </head>
+  <body hidden>
+  <header class="user rail">
+    <a class="brand" href="/"><svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-asterisk" aria-hidden="true"><path d="M12 5v14"></path><path d="m18.065 8.496-12.125 7"></path><path d="m5.94 8.504 12.125 7"></path></svg> Airify</a>
+    <nav class="user-nav" aria-label="เมนูหลัก">
+      <a href="#overview" id="home-link" aria-current="page"><svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart-pulse" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path><path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"></path></svg> สรุป</a>
+      <a href="#calculator" id="calc-link"><svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sliders-horizontal" aria-hidden="true"><path d="M10 5H3"></path><path d="M12 19H3"></path><path d="M14 3v4"></path><path d="M16 17v4"></path><path d="M21 12h-9"></path><path d="M21 19h-5"></path><path d="M21 5h-7"></path><path d="M8 10v4"></path><path d="M8 12H3"></path></svg> ประเมินฝุ่น</a>
+      <div class="preferences">
+        <button type="button" id="settings-button" aria-expanded="false" aria-controls="settings-menu"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-settings" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"></path><circle cx="12" cy="12" r="3"></circle></svg> ตั้งค่า <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+        <div id="settings-menu" hidden>
+          <label for="initial-view"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-panels-top-left lucide-layout" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path><path d="M9 21V9"></path></svg> หน้าที่เปิดเมื่อเริ่มใช้งาน</label>
+          <select id="initial-view">
+            <option value="station">อากาศวันนี้</option>
+            <option value="estimate">ไทม์ไลน์วันนี้</option>
+          </select>
+          <button id="privacy-button" type="button">ความเป็นส่วนตัวและไทม์ไลน์</button>
+          <a id="account-link" href="/account"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user-round lucide-user-2" aria-hidden="true"><circle cx="12" cy="8" r="5"></circle><path d="M20 21a8 8 0 0 0-16 0"></path></svg> จัดการบัญชี</a>
+        </div>
+      </div>
+    </nav>
+  </header>
+  <main class="user" id="assessment">
+    <div id="overview" data-view="station">
+      <div class="welcome">
+        <div><span id="greeting">สวัสดี</span>
+          <h1>สรุปการรับฝุ่นของคุณ</h1>
+        </div>
+        <svg class="sky-art" viewBox="0 0 208 150" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="sunshine" x2=".3" y2="1">
+              <stop stop-color="#ffe16b"/><stop offset="1" stop-color="#ffab32"/>
+            </linearGradient>
+            <linearGradient id="cloud-blue" x2=".2" y2="1">
+              <stop stop-color="#87e3ff"/><stop offset="1" stop-color="#42baff"/>
+            </linearGradient>
+          </defs>
+          <g transform="rotate(9 148 58)">
+            <path d="M148 5v7m26-1-4 7m24 13-7 4m14 23h-8m1 27-7-4m-13 24-4-7M122 11l4 7m-24 13 7 4"
+              stroke="#ffb539" stroke-width="6" stroke-linecap="round"/>
+            <circle cx="148" cy="58" r="39" fill="url(#sunshine)"/>
+            <path d="M134 50q4-7 8 0m12 0q4-7 8 0m-19 8q5 8 10 0" stroke="#673516" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+            <ellipse cx="165" cy="58" rx="5" ry="3" fill="#ff9360"/>
+          </g>
+          <g transform="rotate(-6 85 97)">
+            <path d="M44 137a33 33 0 0 1-6-65 39 39 0 0 1 73-9 28 28 0 0 1 32 22 27 27 0 0 1-9 52Z" fill="url(#cloud-blue)"/>
+            <path d="M51 65q7-13 22-14" fill="none" stroke="#c4f3ff" stroke-width="5" stroke-linecap="round"/>
+            <g fill="#142e4d">
+              <ellipse cx="66" cy="94" rx="5" ry="7"/>
+              <ellipse cx="106" cy="94" rx="5" ry="7"/>
+              <path d="M76 102q10 5 20 0c-1 15-19 15-20 0"/>
+            </g>
+            <path d="M80 111q6-6 12 0-6 5-12 0" fill="#ff869c"/>
+            <g fill="#ffacb4"><ellipse cx="53" cy="104" rx="8" ry="4"/><ellipse cx="119" cy="104" rx="8" ry="4"/></g>
+          </g>
+          <path fill="#fff" d="M25 35q1 11 11 12-10 1-11 12-1-11-11-12 10-1 11-12m158 72q1 9 9 10-8 1-9 10-1-9-9-10 8-1 9-10"/>
+        </svg>
+      </div>
+      <div class="view-tabs">
+        <button id="station-tab" aria-pressed="true">อากาศวันนี้</button>
+        <button id="estimate-tab" aria-pressed="false">ไทม์ไลน์วันนี้</button>
+      </div>
+      <div id="station-panel">
+        <label for="station-select">สถานี Air4Thai</label>
+        <select id="station-select" disabled><option>กำลังโหลดสถานี…</option></select>
+        <div id="station-time" role="status"></div>
+      </div>
+      <div class="health-grid">
+        <article class="breath">
+          <div class="breath-top">
+            <div class="station-heading"><h2>PM2.5</h2><small>เฉลี่ย 24 ชั่วโมง</small></div>
+            <div class="estimate-only"><h2>มลพิษที่ได้รับในวันนี้</h2><small id="breath-rate"></small></div>
+          </div>
+          <svg class="lung-chart" viewBox="0 0 300 245" aria-hidden="true">
+            <defs>
+              <linearGradient id="ring-grad-inner" x1="0" y1="1" x2="1" y2="0">
+                <stop offset="0%" stop-color="#2563eb"/><stop offset="100%" stop-color="#38bdf8"/>
+              </linearGradient>
+              <linearGradient id="ring-grad-mid" x1="0" y1="1" x2="1" y2="0">
+                <stop offset="0%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#facc15"/>
+              </linearGradient>
+              <linearGradient id="ring-grad-outer" x1="0" y1="1" x2="1" y2="0">
+                <stop offset="0%" stop-color="#ef4444"/><stop offset="100%" stop-color="#fb923c"/>
+              </linearGradient>
+              <linearGradient id="pink-lobe" x2="0" y2="1">
+                <stop stop-color="#ff9aa9"/><stop offset="1" stop-color="#ff607e"/>
+              </linearGradient>
+              <path id="lobe" d="M-9 -14C-10 -33 -25 -31 -36 -11C-46 6 -51 35 -35 34L-17 29Q-7 26 -8 13Z"/>
+              <g id="happy-lobe">
+                <use href="#lobe" fill="url(#pink-lobe)"/>
+                <path d="M-32 -9Q-29 -16 -25 -18" fill="none" stroke="#ffc4ca" stroke-width="4" stroke-linecap="round"/>
+                <g id="eyes" fill="#392643">
+                  <ellipse cx="-28" cy="7" rx="2.2" ry="3.4"/><ellipse cx="-16" cy="7" rx="2.2" ry="3.4"/>
+                </g>
+                <path id="mouth" d="M-26 14Q-22 20 -18 14" fill="none" stroke="#392643" stroke-width="2.5" stroke-linecap="round"/>
+                <ellipse cx="-34" cy="13" rx="4.5" ry="2.7" fill="#ff4768"/>
+              </g>
+            </defs>
+            <g id="exposure-rings" fill="none" stroke-width="14" stroke-linecap="round" transform="translate(150 130) rotate(135)"></g>
+            <g id="ring-icons" class="estimate-only" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round"></g>
+            <g id="air-gauge" transform="translate(150 130) rotate(135)" fill="none" stroke-linecap="round"></g>
+            <g id="lung-art" transform="translate(150 112) scale(1.1)" stroke-linejoin="round" stroke-linecap="round">
+              <path id="lung-mood" stroke-width="3" fill="none"/>
+              <g class="lung-toon">
+                <path d="M0 -37V-12L-15 0M0 -12L15 0" stroke="#ad658d" stroke-width="9" fill="none"/>
+                <path d="M-3 -30H3M-3 -22H3" stroke="#f7bed5" stroke-width="3"/>
+                <use href="#happy-lobe"/><use href="#happy-lobe" transform="scale(-1 1)"/>
+                <path id="spark" fill="#ffbf28" d="M41 -36Q42 -25 52 -25Q42 -24 41 -14Q40 -24 30 -25Q40 -25 41 -36"/>
+              </g>
+            </g>
+            <g class="station-heading" text-anchor="middle">
+              <text id="air-number" x="150" y="198">—</text>
+              <text x="150" y="218" class="ring-unit">µg/m³</text>
+            </g>
+            <text class="estimate-only" x="150" y="190" text-anchor="middle" id="ring-mass">—</text>
+            <text x="150" y="210" text-anchor="middle" class="ring-unit estimate-only">ไมโครกรัม (µg)</text>
+          </svg>
+          <div class="station-heading air-description">
+            <strong id="air-label" role="status">รอข้อมูล</strong>
+            <p>ภาพปอดสื่อระดับฝุ่นที่สถานี ไม่ใช่ผลตรวจสุขภาพปอด</p>
+          </div>
+          <div id="area-bars" aria-label="สัดส่วนฝุ่นตามช่วงเวลาที่บันทึก"></div>
+        </article>
+      <article class="air-evidence">
+        <h2>ระดับฝุ่นบอกอะไร?</h2>
+        <div id="air-scale"></div>
+        <p>เกณฑ์ไทยใช้ค่า PM2.5 เฉลี่ย 24 ชั่วโมง (µg/m³) ระดับสีบอกคุณภาพอากาศ ส่วนสีหน้าของปอดเป็นภาพประกอบของ Airify</p>
+        <p>งานวิจัยใน 652 เมืองพบความสัมพันธ์ระหว่างการสัมผัสฝุ่นระยะสั้นกับการเสียชีวิตจากโรคทางเดินหายใจในระดับประชากร ข้อมูลนี้ใช้ทำนายความเสี่ยงเฉพาะบุคคลไม่ได้</p>
+        <a href="https://hia.anamai.moph.go.th/web-upload/12xb1c83353535e43f224a05e184d8fd75a/202501/m_magazine/35644/5191/file_download/a9075e431adace6c34275d02c33fef15.pdf#page=30">เกณฑ์กรมอนามัย</a> ·
+        <a href="https://pubmed.ncbi.nlm.nih.gov/31433918/">Liu และคณะ (2019)</a> ·
+        <a href="https://air4thai.pcd.go.th/">Air4Thai</a>
+      </article>
+        <article class="timeline-list estimate-only">
+          <h2>เวลาที่บันทึกวันนี้</h2>
+          <p>อากาศที่หายใจเข้ารวม <b id="air-volume">—</b></p>
+          <div id="entries"></div>
+          <button class="adjust">เพิ่มช่วงเวลา</button>
+          <p class="ring-note">บันทึกด้วยตัวเองในแท็บนี้ · เวลาไทย<br>ใช้ค่าประมาณจาก Air4Thai รอบล่าสุดสำหรับช่วงที่เลือก</p>
+        </article>
+      </div>
+    </div>
+    <div id="calculator" hidden>
+      <h2>ประเมินการรับฝุ่น</h2>
+    <div class="grid">
+      <section class="tinted">
+        <h2>ปริมาณรับสัมผัสเฉลี่ยต่อวัน</h2>
+        <output id="result" aria-live="polite">—</output>
+        <p>µg/kg/day</p>
+        <p class="note" id="scenario"></p>
+        <p class="meta">
+          การคำนวณถือว่าความเข้มข้นของรอบข้อมูลล่าสุดคงที่ตลอดช่วงสัมผัสและเกิดซ้ำทุกวันตลอด 365
+          วัน คิดเฉพาะช่วงเวลาที่ระบุ
+        </p>
+        <p class="meta note">Airify คำนวณผลบนอุปกรณ์ของคุณ</p>
+      </section>
+      <section class="parameters">
+        <button id="edit" aria-controls="inputs" aria-expanded="false">
+          ปรับข้อมูลการรับสัมผัส
+        </button>
+        <form id="inputs">
+          <h2>ข้อมูลการรับสัมผัส</h2>
+        <label>เลือกพื้นที่<select id="place" required></select></label>
+        <p class="meta" id="status"></p><p class="meta" id="summary"></p>
+
+          <label
+            >น้ำหนักตัว (กก.)<input
+              type="number"
+              id="kg"
+              placeholder="น้ำหนักของคุณ"
+              min="0.1"
+              step="any"
+              required
+          /></label>
+          <label
+            >เวลาเริ่มวันนี้ (เวลาไทย)<input type="time" id="start-time" required /></label>
+          <label>ระยะเวลา (ชั่วโมง)<input
+              type="number"
+              id="hours"
+              value="1"
+              min="0.01"
+              max="24"
+              step="any"
+              required
+          /></label>
+          <label
+            >อัตราการหายใจ (ม³/ชั่วโมง)<input
+              type="number"
+              id="rate"
+              value="0.5"
+              min="0.01"
+              step="any"
+              required
+          /></label>
+          <p id="time-error" role="alert"></p>
+          <button disabled>บันทึกและดูไทม์ไลน์</button>
+        </form>
+      </section>
+    </div>
+    </div>
+  </main>
+  <main class="user" id="account" hidden>
+    <section class="account-panel" aria-labelledby="account-title">
+      <h1 id="account-title" tabindex="-1">บัญชี Airify</h1>
+      <p id="account-description"></p>
+      <form id="body-profile">
+          <div class="measurements">
+            <label>น้ำหนัก (กก.)<input type="number" inputmode="decimal" id="profile-weight" min="0.1" step="0.1"></label>
+            <label>ส่วนสูง (ซม.)<input type="number" inputmode="decimal" id="profile-height" min="1" step="0.1"></label>
+          </div>
+          <p>ใช้เฉพาะในแท็บนี้ ล้างช่องแล้วบันทึกเพื่อลบข้อมูล</p>
+          <button>บันทึกข้อมูลในแท็บนี้</button>
+        </form>
+      <p id="account-status" role="status"></p>
+      <p id="account-error" role="alert"></p>
+      <button id="logout">ออกจากระบบ</button> <a class="account-link" href="/health">กลับไปหน้าสรุป</a>
+    </section>
+  </main>
+  <p id="account-flash" class="user" role="status"></p>
+  <dialog id="privacy" aria-labelledby="privacy-title">
+    <form id="setup">
+      <strong>Airify</strong>
+      <h2 id="privacy-title">ข้อมูลพื้นฐาน</h2>
+      <div id="basic">
+        <label>ชื่อเล่น (ไม่บังคับ)<input type="text" id="nickname" maxlength="24" autocomplete="off" placeholder="อยากให้เราเรียกคุณว่าอะไร"></label>
+        <p>ชื่อเล่นเก็บในบัญชีเพื่อใช้ทักทายคุณ</p>
+        <div class="measurements">
+          <label>น้ำหนัก (กก.)<input type="number" inputmode="decimal" id="first-weight" required min="0.1" step="0.1" placeholder="เช่น 65"></label>
+          <label>ส่วนสูง (ซม.)<input type="number" inputmode="decimal" id="first-height" min="1" step="0.1" placeholder="ไม่บังคับ"></label>
+        </div>
+        <p>น้ำหนักใช้ประเมินปริมาณฝุ่นต่อกิโลกรัม ส่วนสูงเก็บไว้ดูในโปรไฟล์เท่านั้น ข้อมูลทั้งสองอยู่ในแท็บนี้จนออกจากระบบหรือปิดแท็บ</p>
+        <label>เมื่อเปิด Airify ให้แสดง<select id="welcome-view"></select></label>
+        <p>จำหน้าที่เลือกไว้ในเบราว์เซอร์นี้ เปลี่ยนได้ที่เมนูตั้งค่า</p>
+        <p>Airify เก็บอีเมล ชื่อเล่น และประวัติการยอมรับไว้กับบัญชีบน HostAtom จนกว่าจะลบบัญชี</p><details><summary>ข้อตกลงการใช้งาน</summary>
+          <p>Airify ใช้ข้อมูลอากาศและข้อมูลที่คุณกรอกเพื่อประมาณการรับฝุ่น ผลที่ได้ใช้เป็นข้อมูลประกอบเท่านั้น ไม่ใช่ผลตรวจสุขภาพหรือการวินิจฉัยโรค กรอกเฉพาะข้อมูลของคุณเอง</p>
+        </details>
+        <label class="permission"><input type="checkbox" id="terms" required>ฉันยอมรับข้อตกลงการใช้งาน</label>
+      </div>
+      <div id="notice" hidden>
+        <p>Airify ใช้เวลาเริ่ม ระยะเวลา อัตราการหายใจ และค่า PM2.5 ของพื้นที่ที่เลือก เพื่อสรุปการรับฝุ่นในแต่ละช่วงของวัน</p>
+        <p>เก็บวันที่ เวลาเริ่ม–สิ้นสุด อัตราการหายใจ และค่าฝุ่นในแท็บนี้จนเปลี่ยนวันตามเวลาไทยหรือสิ้นสุดเซสชัน ใช้น้ำหนักคำนวณบนหน้าจอเท่านั้น ไม่บันทึกน้ำหนักหรือพิกัด GPS ลงไทม์ไลน์</p>
+        <details><summary>การจัดเก็บและสิทธิของคุณ</summary>
+          <p>รายการนี้ไม่ส่งไปยังเซิร์ฟเวอร์หรือบุคคลอื่น ดูและลบทีละรายการในไทม์ไลน์ หากต้องการแก้ไขให้ลบแล้วเพิ่มใหม่ ถอนความยินยอมและลบทั้งหมดได้ที่ ตั้งค่า › ความเป็นส่วนตัวและไทม์ไลน์</p>
+          <p>บันทึกเวอร์ชันและเวลาที่ตอบรับในบัญชีที่ HostAtom การถอนมีผลต่อการใช้งานต่อจากนี้ คุณยังดูอากาศได้ตามปกติ</p>
+        </details>
+        <label class="permission" id="opt-in"><input type="checkbox" id="agree">ฉันยินยอมให้ Airify ใช้ข้อมูลร่างกายและบันทึกไทม์ไลน์ตามที่อธิบายไว้</label>
+      </div>
+      <p role="alert" id="policy-error"></p><button id="accept">ดำเนินการต่อ</button>
+      <button id="decline" type="button">ดูอากาศอย่างเดียว</button>
+    </form>
+  </dialog>
+  <script type="module" src="/app.js"></script>
+
+  </body>
+</html>

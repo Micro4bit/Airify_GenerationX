@@ -1,0 +1,105 @@
+<?php
+declare(strict_types=1);
+namespace AFGX;
+
+function database(): \PDO {
+    $credentials = require dirname(__DIR__).'/.airify-gx-db.php';
+    $db = new \PDO('mysql:host='.$credentials['host'].';dbname='.$credentials['db'].';charset=utf8mb4',
+        $credentials['user'], $credentials['password'], [
+            \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION, \PDO::ATTR_EMULATE_PREPARES => false
+        ]);
+    return $db;
+}
+function query(\PDO $db, string $sql, array $params=[]): \PDOStatement {
+    $statement = $db->prepare($sql);
+    $statement->execute($params);
+    return $statement;
+}
+
+function member(string $action): never {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ($_SERVER['HTTP_ORIGIN'] ?? '') !== SITE ||
+        ($_SERVER['CONTENT_TYPE'] ?? '') !== 'application/json' || ($_SERVER['HTTP_X_AIRIFY'] ?? '') !== '1') fail(403,'Forbidden');
+    $body=json_decode(file_get_contents('php://input',false,null,0,4097),true);
+    if (!is_array($body) || strlen(json_encode($body))>4096) fail(400,'Invalid request');
+    ini_set('session.use_strict_mode','1');
+    session_name('__Host-airify');
+    session_set_cookie_params(['secure'=>true,'httponly'=>true,'path'=>'/','samesite'=>'Lax']);
+    session_start();
+    if ($action==='logout') {
+        $_SESSION=[];
+        session_destroy();
+        setcookie('__Host-airify','',['expires'=>1,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Lax']);
+        reply(200,['ok'=>true]);
+    }
+    $now=time();
+    $db=database();
+    if (in_array($action,['signup','resend','verify','login'],true)) {
+        $email=strtolower(trim((string)($body['email']??'')));
+        $pass=(string)($body['password']??'');
+        if (strlen($email)>254 || !filter_var($email,FILTER_VALIDATE_EMAIL)) fail(400,'Invalid email');
+        $group=$action==='resend'?'signup':$action;
+        foreach (['ip'=>$_SERVER['REMOTE_ADDR'],'email'=>$email] as $type=>$key) {
+            $bucket=hash('sha256',"$group/$type/$key/".intdiv($now,600));
+            query($db,'INSERT INTO gx_limits (bucket,expires) VALUES (?,?) ON DUPLICATE KEY UPDATE hits=hits+1',[$bucket,$now+1200]);
+            $hits=query($db,'SELECT hits FROM gx_limits WHERE bucket=?',[$bucket])->fetchColumn();
+            if ($hits>($type==='ip'?40:($group==='signup'?3:8))) fail(429,'Try later');
+        }
+        query($db,'DELETE FROM gx_limits WHERE expires<? LIMIT 100',[$now]);
+        query($db,'DELETE FROM gx_pending WHERE expires<? LIMIT 100',[$now]);
+        if ($group==='signup') {
+            if ($action==='signup') {
+                if (strlen($pass)<8 || strlen($pass)>72 || str_contains($pass,"\0")) fail(400,'Invalid password');
+                $_SESSION['pending']=['email'=>$email,'hash'=>password_hash($pass,PASSWORD_DEFAULT),'nonce'=>bin2hex(random_bytes(24))];
+            }
+            $pending=$_SESSION['pending']??[];
+            if (($pending['email']??'')!==$email) fail(400,'Start signup again');
+            $otp=(string)random_int(100000,999999);
+            $digest=hash_hmac('sha256',$otp,$pending['nonce']);
+            query($db,'REPLACE INTO gx_pending (email,digest,expires) VALUES (?,?,?)',[$email,$digest,$now+600]);
+            if (!mail($email,'Airify verification code',"Airify code: $otp\nExpires in 10 minutes. Never share this code.",'From: Airify <noreply@micro4bit.com>')) fail(503,'Mail unavailable');
+            reply(200,['ok'=>true]);
+        }
+        if ($action==='verify') {
+            $pending=$_SESSION['pending']??[];
+            if (($pending['email']??'')!==$email) fail(400,'Start signup again');
+            $digest=hash_hmac('sha256',(string)($body['token']??''),$pending['nonce']);
+            $db->beginTransaction();
+            if (query($db,'DELETE FROM gx_pending WHERE email=? AND digest=? AND expires>?',[$email,$digest,$now])->rowCount()!==1) {
+                $db->rollBack();
+                fail(401,'Invalid code');
+            }
+            $created=query($db,'INSERT IGNORE INTO gx_members(email,passhash) VALUES (?,?)',[$email,$pending['hash']])->rowCount();
+            $id=(int)$db->lastInsertId();
+            $db->commit();
+            if (!$created) fail(409,'Already registered');
+        } else {
+            $row=query($db,'SELECT id,passhash FROM gx_members WHERE email=?',[$email])->fetch();
+            if (strlen($pass)>72 || !password_verify($pass,$row['passhash']??'$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.') || !$row) fail(401,'Invalid credentials');
+            $id=(int)$row['id'];
+        }
+        session_regenerate_id(true);
+        $_SESSION=['member'=>$id,'expires'=>$now+28800];
+    }
+    $id=$_SESSION['member']??null;
+    if (!$id || ($_SESSION['expires']??0)<=$now) fail(401,'Login required');
+    $db->beginTransaction();
+    $profile=query($db,'SELECT id,email,nickname,terms,timeline FROM gx_members WHERE id=? FOR UPDATE',[$id])->fetch(\PDO::FETCH_ASSOC);
+    if (!$profile) fail(401,'Login required');
+    if (in_array($action,['accept','allow','withdraw'],true)) {
+        if (($body['version']??0)!==1 || ($body['confirmed']??false)!==true) fail(400,'Confirmation required');
+        if ($action==='accept') {
+            $name=trim((string)($body['nickname']??''));
+            if (!preg_match('/^.{0,24}$/uD',$name)) fail(400,'Invalid nickname');
+            query($db,'UPDATE gx_members SET terms=1,nickname=? WHERE id=?',[$name,$id]);
+            $profile['terms']=1;
+            $profile['nickname']=$name;
+        } else {
+            if ((int)$profile['terms']!==1) fail(403,'Terms required');
+            $profile['timeline']=$action==='allow'?1:0;
+            query($db,'UPDATE gx_members SET timeline=? WHERE id=?',[$profile['timeline'],$id]);
+        }
+        query($db,'INSERT INTO gx_choices(member_id,decision,revision) VALUES (?,?,1)',[$id,$action]);
+    }
+    $db->commit();
+    reply(200,$profile);
+}

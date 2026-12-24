@@ -229,7 +229,7 @@
         </form>
         <p id="account-status" role="status"></p>
         <p id="account-error" role="alert"></p>
-        <button id="logout">ออกจากระบบ</button>
+        <button id="privacy-button" type="button">จัดการความยินยอมไทม์ไลน์</button><button id="logout">ออกจากระบบ</button>
         <a class="account-link" href="/health">กลับไปหน้าสรุป</a>
       </section>
 
@@ -303,10 +303,10 @@
         </details>
         <label class="permission" id="opt-in"><input type="checkbox" id="agree">ฉันยินยอมให้ Airify ใช้ข้อมูลร่างกายและบันทึกไทม์ไลน์ตามที่อธิบายไว้</label>
       </div>
-      <p role="alert" id="policy-error"></p><button id="accept">ดำเนินการต่อ</button>
+      <button type="button" id="decline">ปิด</button><p role="alert" id="policy-error"></p><button id="accept">ดำเนินการต่อ</button>
     </form>
   </dialog>
-  <script type="module" src="/app.js"></script>
+  <script type="module" src="/app.js?v=20261224sync1"></script>
 
   </body>
 </html>

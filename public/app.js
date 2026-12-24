@@ -93,7 +93,6 @@ function askPrivacy(openCalculator = false) {
   $('terms').checked = $('agree').checked = false
   $('agree').required = !basic && !consentAt
   $('opt-in').hidden = !!consentAt
-  welcomeView.value = initialView.value
   $('privacy-title').textContent = basic ? 'ข้อมูลพื้นฐาน' : consentAt ? 'จัดการข้อมูลไทม์ไลน์' : 'ก่อนบันทึกไทม์ไลน์'
   $('accept').classList.toggle('withdraw', !!consentAt)
   $('accept').textContent = basic ? 'ดำเนินการต่อ' : consentAt ? 'ถอนความยินยอมและลบไทม์ไลน์' : 'ยินยอมและกรอกข้อมูล'
@@ -124,7 +123,6 @@ $('setup').onsubmit = async event => {
     applyWeight($('first-weight').value.trim())
     termsAt = Date.now()
     saveTimeline()
-    if (welcomeView) { if (initialView) initialView.value = welcomeView.value; initialView.onchange() }
     if (pendingCalculator) askPrivacy(true)
   } else if (consentAt) {
     consentAt = null
@@ -444,6 +442,7 @@ stationSelect.onchange = () => {
   showStation()
 }
 function showStation() {
+  if (!$('overview')) return
   const station = report?.readings.find(s => s.id === stationId)
   const age = Date.now() - report?.time
   const fresh = age >= 0 && age < 2 * 3600000

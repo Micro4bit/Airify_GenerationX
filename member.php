@@ -111,23 +111,38 @@ function member(string $action): never {
     }
     $id=$_SESSION['member']??null;
     if (!$id || ($_SESSION['expires']??0)<=$now) fail(401,'Login required');
+    if (!query($db,"SHOW COLUMNS FROM gx_members LIKE 'weight_kg'")->fetch()) {
+        $db->exec('ALTER TABLE gx_members ADD COLUMN weight_kg DECIMAL(5,2) NULL');
+    }
     $db->beginTransaction();
-    $profile=query($db,'SELECT id,email,nickname,terms,timeline FROM gx_members WHERE id=? FOR UPDATE',[$id])->fetch(\PDO::FETCH_ASSOC);
+    $profile=query($db,'SELECT id,email,nickname,terms,timeline,weight_kg FROM gx_members WHERE id=? FOR UPDATE',[$id])->fetch(\PDO::FETCH_ASSOC);
     if (!$profile) fail(401,'Login required');
     if (in_array($action,['accept','allow','withdraw'],true)) {
         if (($body['version']??0)!==1 || ($body['confirmed']??false)!==true) fail(400,'Confirmation required');
         if ($action==='accept') {
             $name=trim((string)($body['nickname']??''));
             if (!preg_match('/^.{0,24}$/uD',$name)) fail(400,'Invalid nickname');
-            query($db,'UPDATE gx_members SET terms=1,nickname=? WHERE id=?',[$name,$id]);
+            $weight=$body['weight_kg']??null;
+            if ($weight==='' || $weight===null) { $weightVal=null; }
+            elseif (is_numeric($weight) && (float)$weight>=0.1 && (float)$weight<=500) { $weightVal=round((float)$weight,2); }
+            else { fail(400,'Invalid weight'); }
+            query($db,'UPDATE gx_members SET terms=1,nickname=?,weight_kg=? WHERE id=?',[$name,$weightVal,$id]);
             $profile['terms']=1;
             $profile['nickname']=$name;
+            $profile['weight_kg']=$weightVal;
         } else {
             if ((int)$profile['terms']!==1) fail(403,'Terms required');
             $profile['timeline']=$action==='allow'?1:0;
             query($db,'UPDATE gx_members SET timeline=? WHERE id=?',[$profile['timeline'],$id]);
         }
         query($db,'INSERT INTO gx_choices(member_id,decision,revision) VALUES (?,?,1)',[$id,$action]);
+    } elseif ($action==='profile') {
+        $weight=$body['weight_kg']??null;
+        if ($weight==='' || $weight===null) { $weightVal=null; }
+        elseif (is_numeric($weight) && (float)$weight>=0.1 && (float)$weight<=500) { $weightVal=round((float)$weight,2); }
+        else { fail(400,'Invalid weight'); }
+        query($db,'UPDATE gx_members SET weight_kg=? WHERE id=?',[$weightVal,$id]);
+        $profile['weight_kg']=$weightVal;
     }
     $db->commit();
     reply(200,$profile);

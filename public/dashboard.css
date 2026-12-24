@@ -6,10 +6,10 @@ body:has(#assessment:not([hidden])) {--primary:#6242f5;--ink:#172233;min-height:
 
 /* Phone layout */
 .rail {
-  position:fixed;inset:auto 0 0;z-index:4;height:auto;
-  padding:6px 12px calc(6px + env(safe-area-inset-bottom));
-  background:#ffffffed;backdrop-filter:blur(18px);
-  border-top:1px solid #e8eaf4;border-bottom:0;
+  position:fixed;inset:auto 0 0;z-index:10;height:auto;width:100%;
+  padding:8px 12px calc(8px + env(safe-area-inset-bottom));
+  background:#ffffff;box-shadow:0 -4px 16px rgba(15,23,42,.06);
+  border-top:1px solid #e5e7eb;border-bottom:0;
 }
 .rail .brand,.rail .brand:before {display:none}
 .rail nav {width:100%;justify-content:space-around;gap:4px}
@@ -133,10 +133,15 @@ body:has(#assessment:not([hidden])) {--primary:#6242f5;--ink:#172233;min-height:
 #overview .air-evidence h2{color:#172233;font-size:17px}
 .air-evidence p{margin:12px 0}
 .air-evidence a{color:#503aca}
-#air-scale>div{display:flex;align-items:center;gap:7px;padding:8px;border-radius:10px;font-size:13px}
+#air-scale .air-scale-item{padding:8px 10px;border-radius:12px;font-size:13px}
+#air-scale .air-scale-row{display:flex;align-items:center;gap:7px}
 #air-scale i{width:12px;height:12px;border-radius:50%;flex:none}
+#air-scale .air-info-btn{display:inline-grid;place-items:center;width:18px;height:18px;min-height:0;padding:0;border-radius:50%;border:1px solid #94a3b8;background:#fff;color:#475569;font:700 11px/1 system-ui;cursor:pointer;flex:none}
+#air-scale .air-info-btn[aria-expanded=true]{background:#172233;border-color:#172233;color:#fff}
+#air-scale .air-info-desc{margin:6px 0 2px 19px;font-size:12px;line-height:1.5;color:#475569;font-weight:400}
 #air-scale b{margin-left:auto;white-space:nowrap}
 #air-scale [aria-current=true]{background:var(--air-soft);font-weight:700}
+.measurements{grid-template-columns:1fr}
 #overview[data-view=station] .lung-chart{width:min(100%,265px)}
 #overview[data-view=station] .health-grid{align-items:center}
 @media(min-width:761px){

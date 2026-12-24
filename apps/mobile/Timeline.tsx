@@ -1,19 +1,11 @@
-import { StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 
-type DayItem = {
-  day: string
+export type TimelineEntry = {
+  start: number
+  end: number
+  rate: number
   pm25: number
 }
-
-const WEEK_DATA: DayItem[] = [
-  { day: 'พฤหัส', pm25: 50.1 },
-  { day: 'ศุกร์', pm25: 40.9 },
-  { day: 'เสาร์', pm25: 45.6 },
-  { day: 'อาทิตย์', pm25: 51.0 },
-  { day: 'จันทร์', pm25: 30.7 },
-  { day: 'อังคาร', pm25: 45.3 },
-  { day: 'พุธ', pm25: 51.1 },
-]
 
 function barColor(pm25: number) {
   if (pm25 <= 15) return '#00a878'
@@ -23,6 +15,11 @@ function barColor(pm25: number) {
   return '#7c3aed'
 }
 
+const formatTime = (min: number) =>
+  String(Math.floor(min / 60)).padStart(2, '0') +
+  ':' +
+  String(min % 60).padStart(2, '0')
+
 const LEGEND = [
   { label: 'ปลอดภัย', color: '#00a878' },
   { label: 'ปานกลาง', color: '#ca8a04' },
@@ -31,81 +28,129 @@ const LEGEND = [
   { label: 'อันตราย', color: '#7c3aed' },
 ]
 
-export function Timeline() {
-  const max = Math.max(...WEEK_DATA.map((d) => d.pm25))
-  const avg = Math.round(
-    WEEK_DATA.reduce((sum, d) => sum + d.pm25, 0) / WEEK_DATA.length,
-  )
+export function Timeline({
+  entries = [],
+  consented = false,
+  busy = false,
+  lastCheckedAt,
+  onToggleConsent = () => {},
+  onRemoveEntry = () => {},
+}: {
+  entries?: TimelineEntry[]
+  consented?: boolean
+  busy?: boolean
+  lastCheckedAt?: string | null
+  onToggleConsent?: () => void
+  onRemoveEntry?: (entry: TimelineEntry) => void
+}) {
+  const max = entries.length
+    ? Math.max(...entries.map((e) => e.pm25), 1)
+    : 50
+  const avg = entries.length
+    ? Math.round(
+        entries.reduce((sum, e) => sum + e.pm25, 0) / entries.length,
+      )
+    : null
 
   return (
     <>
       <View style={s.card}>
         <View style={s.cardHead}>
-          <Text style={s.cardTitle}>ประวัติ 7 วัน</Text>
-          <View style={s.badge}>
-            <Text style={s.badgeText}>ข้อมูลสาธิต</Text>
+          <Text style={s.cardTitle}>ไทม์ไลน์วันนี้</Text>
+          <View style={s.badgeLive}>
+            <Text style={s.badgeLiveText}>ข้อมูลจริง</Text>
           </View>
         </View>
-        <Text style={s.sub}>ปริมาณการรับฝุ่น (ค่าเฉลี่ย PM2.5 µg/m³)</Text>
+        <Text style={s.sub}>
+          ปริมาณการรับฝุ่นจากรายการที่คุณบันทึก (PM2.5 µg/m³)
+          {lastCheckedAt ? ` · อัปเดตล่าสุด ${lastCheckedAt} น.` : ''}
+          {' · ซิงค์ทุก 30 นาที'}
+        </Text>
 
-        <View style={s.chartBox}>
-          {WEEK_DATA.map((item) => {
-            const heightPct = Math.max(18, (item.pm25 / max) * 100)
-            return (
-              <View key={item.day} style={s.barCol}>
-                <Text style={s.barValue}>{item.pm25}</Text>
-                <View style={s.barTrack}>
-                  <View
-                    style={[
-                      s.barFill,
-                      {
-                        height: `${heightPct}%`,
-                        backgroundColor: barColor(item.pm25),
-                      },
-                    ]}
-                  />
+        {entries.length > 0 ? (
+          <>
+            <View style={s.chartBox}>
+              {entries.map((item) => {
+                const heightPct = Math.max(18, (item.pm25 / max) * 100)
+                return (
+                  <View key={`${item.start}-${item.end}`} style={s.barCol}>
+                    <Text style={s.barValue}>{item.pm25.toFixed(1)}</Text>
+                    <View style={s.barTrack}>
+                      <View
+                        style={[
+                          s.barFill,
+                          {
+                            height: `${heightPct}%`,
+                            backgroundColor: barColor(item.pm25),
+                          },
+                        ]}
+                      />
+                    </View>
+                    <Text style={s.barDay}>{formatTime(item.start)}</Text>
+                  </View>
+                )
+              })}
+            </View>
+
+            <View style={s.legend}>
+              {LEGEND.map((item) => (
+                <View key={item.label} style={s.legendItem}>
+                  <View style={[s.dot, { backgroundColor: item.color }]} />
+                  <Text style={s.legendText}>{item.label}</Text>
                 </View>
-                <Text style={s.barDay}>{item.day}</Text>
-              </View>
-            )
-          })}
-        </View>
+              ))}
+            </View>
 
-        <View style={s.legend}>
-          {LEGEND.map((item) => (
-            <View key={item.label} style={s.legendItem}>
-              <View style={[s.dot, { backgroundColor: item.color }]} />
-              <Text style={s.legendText}>{item.label}</Text>
+            {avg !== null && (
+              <View style={s.avgPill}>
+                <Text style={s.avgText}>ค่าเฉลี่ยวันนี้: {avg} µg/m³</Text>
+              </View>
+            )}
+          </>
+        ) : (
+          <View style={s.emptyBox}>
+            <Text style={s.emptyText}>
+              {consented
+                ? 'ยังไม่มีข้อมูลไทม์ไลน์วันนี้ กรอกข้อมูลในหน้าสุขภาพแล้วกด “เพิ่มลงไทม์ไลน์” เพื่อเริ่มสร้างกราฟ'
+                : 'ยังไม่ได้เปิดใช้งานไทม์ไลน์ กดยินยอมด้านล่างเพื่อเริ่มบันทึกช่วงเวลาและดูกราฟของคุณ'}
+            </Text>
+          </View>
+        )}
+
+        <Pressable
+          accessibilityRole="button"
+          disabled={busy}
+          onPress={onToggleConsent}
+          style={[s.actionBtn, consented && s.actionBtnDanger]}
+        >
+          <Text style={[s.actionBtnText, consented && s.actionBtnDangerText]}>
+            {consented
+              ? 'ถอนความยินยอมและลบไทม์ไลน์'
+              : 'ยินยอมและเริ่มใช้งานไทม์ไลน์'}
+          </Text>
+        </Pressable>
+      </View>
+
+      {consented && entries.length > 0 && (
+        <View style={s.card}>
+          <Text style={s.cardTitle}>รายการที่บันทึก</Text>
+          {entries.map((e) => (
+            <View key={`${e.start}-${e.end}`} style={s.entryRow}>
+              <Text style={s.entryText}>
+                {formatTime(e.start)} – {formatTime(e.end)} ·{' '}
+                {e.pm25.toFixed(1)} µg/m³
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => onRemoveEntry(e)}
+                style={s.deletePill}
+              >
+                <Text style={s.deleteText}>ลบ</Text>
+              </Pressable>
             </View>
           ))}
         </View>
-
-        <View style={s.avgPill}>
-          <Text style={s.avgText}>ค่าเฉลี่ย 7 วัน: {avg} µg/m³</Text>
-        </View>
-      </View>
-
-      <View style={s.card}>
-        <Text style={s.cardTitle}>แนวโน้มสัปดาห์นี้</Text>
-        <Text style={s.trendTitle}>→ ค่าฝุ่นสัปดาห์นี้ค่อนข้างคงที่</Text>
-        <View style={s.noteBox}>
-          <Text style={s.noteText}>
-            7 วันที่ผ่านมา ค่าฝุ่นเฉลี่ยอยู่ในระดับสูง ควรลดกิจกรรมกลางแจ้งในช่วงที่ค่าฝุ่นสูง
-            และเลือกช่วงเวลาที่อากาศดีกว่า
-          </Text>
-        </View>
-      </View>
-
-      <View style={s.card}>
-        <Text style={s.cardTitle}>Timeline ส่วนตัว 30 วัน</Text>
-        <Text style={s.sub}>
-          สรุปการรับฝุ่นย้อนหลัง 30 วัน พร้อมคำแนะนำเฉพาะคุณ (ข้อมูลสาธิต)
-        </Text>
-      </View>
-
-      <Text style={s.footnote}>
-        ประวัติทั้งหมดเป็นข้อมูลสาธิตแบบกำหนดผลได้ ไม่ใช่การวัดจริง
-      </Text>
+      )}
     </>
   )
 }
@@ -132,20 +177,21 @@ const s = StyleSheet.create({
     fontWeight: '700',
     color: '#172233',
   },
-  badge: {
-    backgroundColor: '#fef3c7',
+  badgeLive: {
+    backgroundColor: '#e8faf0',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
   },
-  badgeText: {
+  badgeLiveText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#92400e',
+    color: '#047857',
   },
   sub: {
     fontSize: 13,
     color: '#59697d',
+    lineHeight: 19,
   },
   chartBox: {
     flexDirection: 'row',
@@ -217,25 +263,58 @@ const s = StyleSheet.create({
     fontWeight: '600',
     color: '#334155',
   },
-  trendTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#172233',
-  },
-  noteBox: {
+  emptyBox: {
     backgroundColor: '#f3f5fa',
     borderRadius: 14,
-    padding: 12,
+    padding: 14,
   },
-  noteText: {
+  emptyText: {
     fontSize: 13,
     color: '#465568',
     lineHeight: 20,
   },
-  footnote: {
-    fontSize: 12,
-    color: '#59697d',
-    textAlign: 'center',
+  actionBtn: {
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#5334da',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+  },
+  actionBtnDanger: {
+    backgroundColor: '#fef2f2',
+    borderWidth: 1,
+    borderColor: '#fecaca',
+  },
+  actionBtnText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  actionBtnDangerText: {
+    color: '#dc2626',
+  },
+  entryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#eef1f6',
+  },
+  entryText: {
+    fontSize: 14,
+    color: '#172233',
+  },
+  deletePill: {
+    paddingHorizontal: 10,
     paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: '#fef2f2',
+  },
+  deleteText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#dc2626',
   },
 })

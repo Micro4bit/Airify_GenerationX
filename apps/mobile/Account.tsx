@@ -97,10 +97,16 @@ function Action({
 export function AccountSettings({
   userLabel,
   isDemo,
+  initialDisplayName,
+  initialWeightKg,
+  onSaveProfile,
   onLogout,
 }: {
   userLabel: string
   isDemo: boolean
+  initialDisplayName?: string
+  initialWeightKg?: string
+  onSaveProfile?: (name: string, weightKg: string) => Promise<void> | void
   onLogout: () => void
 }) {
   const [allowProcessing, setAllowProcessing] = useState(true)
@@ -108,9 +114,10 @@ export function AccountSettings({
   const [areaAlerts, setAreaAlerts] = useState(false)
   const [riskAlerts, setRiskAlerts] = useState(true)
   const [editingProfile, setEditingProfile] = useState(false)
-  const [displayName, setDisplayName] = useState('ผู้ใช้งาน Airify')
-  const [weightKg, setWeightKg] = useState('70')
-  const [heightCm, setHeightCm] = useState('170')
+  const [displayName, setDisplayName] = useState(
+    initialDisplayName || 'ผู้ใช้งาน Airify',
+  )
+  const [weightKg, setWeightKg] = useState(initialWeightKg || '70')
   const isEmailPrimary = userLabel.includes('@')
   const [linkedContact, setLinkedContact] = useState('')
   const [linkingOpen, setLinkingOpen] = useState(false)
@@ -190,10 +197,8 @@ export function AccountSettings({
         <View style={s.divider} />
 
         <View style={s.infoRow}>
-          <Text style={s.settingLabel}>น้ำหนัก / ส่วนสูง</Text>
-          <Text style={s.infoValue}>
-            {weightKg} กก. · {heightCm} ซม.
-          </Text>
+          <Text style={s.settingLabel}>น้ำหนักตัว</Text>
+          <Text style={s.infoValue}>{weightKg} กก.</Text>
         </View>
 
         {editingProfile ? (
@@ -205,28 +210,21 @@ export function AccountSettings({
               onChangeText={setDisplayName}
               style={s.input}
             />
-            <View style={s.twoCol}>
-              <TextInput
-                placeholder="น้ำหนัก (กก.)"
-                placeholderTextColor="#94a3b8"
-                keyboardType="decimal-pad"
-                value={weightKg}
-                onChangeText={setWeightKg}
-                style={[s.input, s.flex]}
-              />
-              <TextInput
-                placeholder="ส่วนสูง (ซม.)"
-                placeholderTextColor="#94a3b8"
-                keyboardType="decimal-pad"
-                value={heightCm}
-                onChangeText={setHeightCm}
-                style={[s.input, s.flex]}
-              />
-            </View>
+            <TextInput
+              placeholder="น้ำหนัก (กก.)"
+              placeholderTextColor="#94a3b8"
+              keyboardType="decimal-pad"
+              value={weightKg}
+              onChangeText={setWeightKg}
+              style={s.input}
+            />
             <Action
               label="บันทึกข้อมูลส่วนตัว"
               disabled={false}
-              onPress={() => setEditingProfile(false)}
+              onPress={async () => {
+                await onSaveProfile?.(displayName.trim(), weightKg.trim())
+                setEditingProfile(false)
+              }}
             />
           </View>
         ) : (

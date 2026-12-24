@@ -16,10 +16,70 @@ import * as Location from 'expo-location'
 import { s, TabIcon } from './MobileLayout'
 import { member, MemberError, origin, type Profile } from './hostatom'
 import { MemberLogin, Button, styles } from './MemberLogin'
+import { AccountSettings } from './Account'
 import { LungGauge } from './LungGauge'
+import { Timeline, type TimelineEntry } from './Timeline'
 import { annualScenario } from '../shared/dose'
 type Area = { name: string; id: string; lat: number; lon: number; pm25: number }
-type Entry = { start: number; end: number; rate: number; pm25: number }
+type Entry = TimelineEntry
+const greetingByHour = () => {
+  const h = new Date().getHours()
+  if (h < 12) return 'สวัสดีตอนเช้า'
+  if (h < 16) return 'สวัสดีตอนบ่าย'
+  if (h < 19) return 'สวัสดีตอนเย็น'
+  return 'สวัสดีตอนค่ำ'
+}
+const getAdvice = (pm25: number) => {
+  if (pm25 <= 15)
+    return {
+      level: 'ดีมาก',
+      title: 'อากาศดีมาก เหมาะกับกิจกรรมกลางแจ้ง',
+      body: 'คุณภาพอากาศอยู่ในเกณฑ์ปลอดภัย สามารถออกกำลังกายและทำกิจกรรมกลางแจ้งได้ตามปกติ',
+      bg: '#ecfdf5',
+      border: '#a7f3d0',
+      text: '#047857',
+      badge: '#059669',
+    }
+  if (pm25 <= 25)
+    return {
+      level: 'ดี',
+      title: 'อากาศดี ทำกิจกรรมกลางแจ้งได้',
+      body: 'คุณภาพอากาศอยู่ในระดับดี กลุ่มเสี่ยงควรสังเกตอาการหากออกกำลังกายหนักเป็นเวลานาน',
+      bg: '#f0fdf4',
+      border: '#bbf7d0',
+      text: '#15803d',
+      badge: '#16a34a',
+    }
+  if (pm25 <= 37.5)
+    return {
+      level: 'ปานกลาง',
+      title: 'อากาศปานกลาง ควรเฝ้าระวัง',
+      body: 'บุคคลทั่วไปทำกิจกรรมได้ตามปกติ แต่กลุ่มเสี่ยง (เด็ก ผู้สูงอายุ ผู้เป็นภูมิแพ้) ควรเตรียมหน้ากากไว้หากอยู่นาน',
+      bg: '#fefce8',
+      border: '#fde68a',
+      text: '#a16207',
+      badge: '#b45309',
+    }
+  if (pm25 <= 75)
+    return {
+      level: 'เริ่มมีผล',
+      title: 'ค่าฝุ่นเริ่มสูง แนะนำให้สวมหน้ากาก',
+      body: 'ควรลดระยะเวลาทำกิจกรรมกลางแจ้ง และสวมหน้ากากป้องกัน PM2.5 เมื่อออกนอกอาคาร',
+      bg: '#fff7ed',
+      border: '#fed7aa',
+      text: '#c2410c',
+      badge: '#ea580c',
+    }
+  return {
+    level: 'มีผลต่อสุขภาพ',
+    title: 'ค่าฝุ่นสูงมาก ควรงดกิจกรรมกลางแจ้ง',
+    body: 'หลีกเลี่ยงการอยู่นอกอาคาร ปิดหน้าต่างและเปิดเครื่องฟอกอากาศ หากจำเป็นต้องออกควรสวมหน้ากาก N95',
+    bg: '#fef2f2',
+    border: '#fecaca',
+    text: '#b91c1c',
+    badge: '#dc2626',
+  }
+}
 const today = () =>
   new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)
 const decimal = (v: string) => Number(v.replace(',', '.'))
@@ -139,7 +199,6 @@ function Dashboard({
   const [tab, setTab] = useState(0),
     [nickname, setNickname] = useState(user.nickname),
     [kg, setKg] = useState(''),
-    [height, setHeight] = useState(''),
     [agree, setAgree] = useState(false)
   const [entries, setEntries] = useState<Entry[]>([]),
     [day, setDay] = useState(today),
@@ -149,6 +208,7 @@ function Dashboard({
   const [areas, setAreas] = useState<Area[]>([]),
     [area, setArea] = useState(''),
     [stamp, setStamp] = useState(''),
+    [gpsStatus, setGpsStatus] = useState('กำลังค้นหา...'),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
   const lock = useRef(false)
@@ -184,7 +244,34 @@ function Dashboard({
       lock.current = false
     }
   }
-  async function refresh() {
+  const autoGps = useCallback(async (rows: Area[]) => {
+    try {
+      const perm = await Location.requestForegroundPermissionsAsync()
+      if (perm.status !== 'granted') {
+        setGpsStatus('เลือกพื้นที่ด้วยตนเอง')
+        return
+      }
+      const { coords } = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      })
+      const distance = (r: Area) =>
+        Math.hypot(
+          r.lat - coords.latitude,
+          (r.lon - coords.longitude) *
+            Math.cos((coords.latitude * Math.PI) / 180),
+        ) * 111
+      const nearest = [...rows].sort((a, b) => distance(a) - distance(b))[0]
+      if (nearest) {
+        setArea(nearest.id)
+        setGpsStatus('ซิงค์ GPS อัตโนมัติแล้ว')
+      } else {
+        setGpsStatus('ไม่พบพื้นที่ใกล้เคียง')
+      }
+    } catch {
+      setGpsStatus('ไม่สามารถดึง GPS ได้')
+    }
+  }, [])
+  const refresh = useCallback(async () => {
     const res = await fetch(origin + '/api/v2/areas?source=air4thai', {
       credentials: 'omit',
     })
@@ -199,39 +286,28 @@ function Dashboard({
     )
     if (!rows.length) throw Error('ยังไม่มีข้อมูลในพื้นที่')
     setAreas(rows)
-    setStamp(new Date(data.observedAt).toLocaleString('th-TH'))
-    setArea((a) => (rows.some((r) => r.id === a) ? a : ''))
-  }
-  useEffect(() => {
-    if (user.terms) void run(refresh)
-  }, [user.terms])
-  async function gps() {
-    if (
-      (await Location.requestForegroundPermissionsAsync()).status !== 'granted'
+    setStamp(
+      new Date(data.observedAt).toLocaleTimeString('th-TH', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
     )
-      throw Error('กรุณาเลือกพื้นที่ด้วยตนเอง')
-    const { coords } = await Location.getCurrentPositionAsync({
-      accuracy: Location.Accuracy.Balanced,
-    })
-    const distance = (r: Area) =>
-      Math.hypot(
-        r.lat - coords.latitude,
-        (r.lon - coords.longitude) *
-          Math.cos((coords.latitude * Math.PI) / 180),
-      ) * 111
-    const nearest = [...areas].sort((a, b) => distance(a) - distance(b))[0]
-    if (!nearest || distance(nearest) > 1)
-      throw Error('อยู่นอกพื้นที่ข้อมูล กรุณาเลือกพื้นที่ด้วยตนเอง')
-    setArea(nearest.id)
-  }
+    setArea((a) => (rows.some((r) => r.id === a) ? a : rows[0].id))
+    void autoGps(rows)
+  }, [autoGps])
+  useEffect(() => {
+    if (!user.terms) return
+    void run(refresh)
+    const timer = setInterval(() => {
+      void run(refresh)
+    }, 30 * 60 * 1000)
+    return () => clearInterval(timer)
+  }, [user.terms, refresh])
   const row = areas.find((r) => r.id === area)
   const weight = decimal(kg),
     hours = decimal(duration),
     breath = decimal(rate)
-  const valid =
-    Number.isFinite(weight) &&
-    weight >= 0.1 &&
-    (!height || (Number.isFinite(decimal(height)) && decimal(height) >= 1))
+  const valid = Number.isFinite(weight) && weight >= 0.1
   const dose =
     row &&
     valid &&
@@ -284,55 +360,66 @@ function Dashboard({
       }
     />
   )
-  const profile = (
+  const profile = user.terms ? (
+    <AccountSettings
+      userLabel={user.email}
+      isDemo={false}
+      initialDisplayName={user.nickname || 'ผู้ใช้งาน Airify'}
+      initialWeightKg={kg || '70'}
+      onSaveProfile={(nextName, nextWeight) =>
+        run(async () => {
+          if (nextWeight) setKg(nextWeight)
+          if (nextName && nextName !== user.nickname) {
+            setNickname(nextName)
+            update(
+              await member('accept', {
+                nickname: nextName,
+                version: 1,
+                confirmed: true,
+              }),
+            )
+          }
+        })
+      }
+      onLogout={() =>
+        run(async () => {
+          await member('logout')
+          update(null)
+        })
+      }
+    />
+  ) : (
     <View style={s.card}>
       <Text style={s.cardTitle}>ข้อมูลพื้นฐาน</Text>
       <Text>{user.email}</Text>
       <Field label="ชื่อเล่น (ไม่บังคับ)" value={nickname} set={setNickname} />
       <Field label="น้ำหนัก (กก.)" number value={kg} set={setKg} />
-      <Field
-        label="ส่วนสูง (ซม.) ไม่บังคับ"
-        number
-        value={height}
-        set={setHeight}
-      />
       <Text>
-        น้ำหนักใช้คำนวณปริมาณฝุ่นต่อกิโลกรัม ส่วนสูงแสดงในโปรไฟล์
-        ทั้งสองค่าอยู่ในหน่วยความจำจนออกจากระบบหรือปิดแอป
+        Airify เก็บอีเมล ชื่อเล่น และประวัติความยินยอมในบัญชีบน HostAtom
+        จนลบบัญชี ผลประเมินใช้ประกอบการตัดสินใจเท่านั้น
+        ไม่มีผลเป็นการวินิจฉัยโรค กรุณากรอกข้อมูลของคุณเอง
       </Text>
-      {!user.terms && (
-        <>
-          <Text>
-            Airify เก็บอีเมล ชื่อเล่น และประวัติความยินยอมในบัญชีบน HostAtom
-            จนลบบัญชี ผลประเมินใช้ประกอบการตัดสินใจเท่านั้น
-            ไม่มีผลเป็นการวินิจฉัยโรค กรุณากรอกข้อมูลของคุณเอง
-          </Text>
-          <Pressable
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: agree }}
-            onPress={() => setAgree(!agree)}
-          >
-            <Text style={styles.accent}>
-              {agree ? '☑' : '☐'} ฉันยอมรับข้อตกลงการใช้งาน
-            </Text>
-          </Pressable>
-        </>
-      )}
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: agree }}
+        onPress={() => setAgree(!agree)}
+      >
+        <Text style={styles.accent}>
+          {agree ? '☑' : '☐'} ฉันยอมรับข้อตกลงการใช้งาน
+        </Text>
+      </Pressable>
       <Button
-        disabled={
-          busy || (!user.terms && !agree) || !valid || nickname.length > 24
-        }
-        title={user.terms ? 'บันทึกข้อมูล' : 'ดำเนินการต่อ'}
+        disabled={busy || !agree || !valid || nickname.length > 24}
+        title="ดำเนินการต่อ"
         onPress={() =>
           run(async () => {
-            if (!user.terms || nickname !== user.nickname)
-              update(
-                await member('accept', {
-                  nickname,
-                  version: 1,
-                  confirmed: true,
-                }),
-              )
+            update(
+              await member('accept', {
+                nickname,
+                version: 1,
+                confirmed: true,
+              }),
+            )
             setTab(0)
           })
         }
@@ -347,86 +434,186 @@ function Dashboard({
         contentContainerStyle={s.content}
         keyboardShouldPersistTaps="handled"
       >
+        <Text style={{ fontSize: 13, fontWeight: '600', color: '#0f766e' }}>
+          {greetingByHour()}
+        </Text>
         <Text style={s.heroTitle}>
-          {['สวัสดี ' + user.nickname, 'Timeline', 'บัญชีของคุณ'][tab]}
+          {['สุขภาพ', 'Timeline', 'บัญชีของคุณ'][tab]}
         </Text>
         {!user.terms || tab === 2 ? (
           profile
         ) : tab === 1 ? (
-          <View style={s.card}>
-            <Text style={s.cardTitle}>ไทม์ไลน์วันนี้</Text>
-            <Text>
-              หากยินยอม แอปจะเก็บช่วงเวลา อัตราการหายใจ และค่า PM2.5
-              เพื่อรวมการรับฝุ่นในเครื่องจนเปลี่ยนวันตามเวลาไทยหรือจบเซสชัน
-              ไม่มีการส่งรายการหรือพิกัดไปเก็บในบัญชี
-            </Text>
-            <Button
-              disabled={busy}
-              title={
-                user.timeline
-                  ? 'ถอนความยินยอมและลบไทม์ไลน์'
-                  : 'ยินยอมและกรอกข้อมูล'
-              }
-              onPress={() =>
-                run(async () => {
-                  update(
-                    await member(user.timeline ? 'withdraw' : 'allow', {
-                      version: 1,
-                      confirmed: true,
-                    }),
-                  )
-                  if (!user.timeline) setTab(0)
-                })
-              }
-            />
-            {user.timeline
-              ? entries.map((e) => (
-                  <Pressable
-                    key={e.start}
-                    onPress={() => setEntries(entries.filter((v) => v !== e))}
-                  >
-                    <Text>
-                      {time(e.start)} – {time(e.end)} · {e.pm25.toFixed(1)}{' '}
-                      µg/m³　ลบ
-                    </Text>
-                  </Pressable>
-                ))
-              : null}
-          </View>
+          <Timeline
+            entries={entries}
+            consented={!!user.timeline}
+            busy={busy}
+            lastCheckedAt={stamp || null}
+            onToggleConsent={() =>
+              run(async () => {
+                update(
+                  await member(user.timeline ? 'withdraw' : 'allow', {
+                    version: 1,
+                    confirmed: true,
+                  }),
+                )
+                if (!user.timeline) setTab(0)
+              })
+            }
+            onRemoveEntry={(entry) =>
+              setEntries(entries.filter((v) => v !== entry))
+            }
+          />
         ) : (
           <>
             <LungGauge
               periods={periods}
               massUg={entries.length ? periods.reduce((a, b) => a + b) : null}
             />
-            <View style={s.card}>
-              <Text style={s.cardTitle}>ประเมินการรับฝุ่น</Text>
-              <Text>Air4Thai · {stamp || 'รอข้อมูล'}</Text>
-              <Button
-                disabled={busy}
-                title="อัปเดตข้อมูล"
-                onPress={() => run(refresh)}
-              />
-              <Button
-                disabled={busy || !areas.length}
-                title="เลือกพื้นที่ด้วย GPS"
-                onPress={() => run(gps)}
-              />
-              <ScrollView horizontal keyboardShouldPersistTaps="handled">
-                {areas.map((a) => (
-                  <Pressable
-                    key={a.id}
-                    onPress={() => setArea(a.id)}
-                    style={[s.choice, a === row && s.selected]}
+            {row && (() => {
+              const adv = getAdvice(row.pm25)
+              return (
+                <View
+                  style={[
+                    s.card,
+                    {
+                      backgroundColor: adv.bg,
+                      borderWidth: 1,
+                      borderColor: adv.border,
+                    },
+                  ]}
+                >
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
                   >
-                    <Text>{a.name}</Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-              <Text>
+                    <Text
+                      style={{
+                        fontSize: 15,
+                        fontWeight: '700',
+                        color: adv.text,
+                        flex: 1,
+                      }}
+                    >
+                      {adv.title}
+                    </Text>
+                    <View
+                      style={{
+                        backgroundColor: adv.badge,
+                        paddingHorizontal: 10,
+                        paddingVertical: 4,
+                        borderRadius: 999,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: '700',
+                          color: '#ffffff',
+                        }}
+                      >
+                        {adv.level}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      color: '#334155',
+                      lineHeight: 19,
+                    }}
+                  >
+                    {adv.body}
+                  </Text>
+                </View>
+              )
+            })()}
+            <View style={s.card}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={s.cardTitle}>เลือกพื้นที่</Text>
+                <View
+                  style={{
+                    backgroundColor: '#eceaff',
+                    paddingHorizontal: 10,
+                    paddingVertical: 4,
+                    borderRadius: 999,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: '600',
+                      color: '#5334da',
+                    }}
+                  >
+                    {gpsStatus}
+                  </Text>
+                </View>
+              </View>
+              <Text style={{ fontSize: 12, color: '#59697d' }}>
+                Air4Thai · อัปเดต {stamp || 'รอข้อมูล'} · ซิงค์อัตโนมัติทุก 30
+                นาที
+              </Text>
+              <View style={{ gap: 8 }}>
+                {areas.slice(0, 6).map((a) => {
+                  const selected = a === row
+                  return (
+                    <Pressable
+                      key={a.id}
+                      onPress={() => setArea(a.id)}
+                      style={{
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        paddingHorizontal: 14,
+                        paddingVertical: 12,
+                        borderRadius: 14,
+                        backgroundColor: selected ? '#eceaff' : '#f3f5fa',
+                      }}
+                    >
+                      <View>
+                        <Text
+                          style={{
+                            fontSize: 14,
+                            fontWeight: '700',
+                            color: '#172233',
+                          }}
+                        >
+                          {a.name}
+                        </Text>
+                        <Text style={{ fontSize: 12, color: '#59697d' }}>
+                          PM2.5 {a.pm25.toFixed(1)} µg/m³
+                        </Text>
+                      </View>
+                      <Text
+                        style={{
+                          fontSize: 13,
+                          fontWeight: '600',
+                          color: selected ? '#5334da' : '#475569',
+                        }}
+                      >
+                        {selected ? 'เลือกแล้ว' : 'เลือก'}
+                      </Text>
+                    </Pressable>
+                  )
+                })}
+              </View>
+            </View>
+            <View style={s.card}>
+              <Text style={s.cardTitle}>ฟอร์มกรอกข้อมูลพื้นฐาน</Text>
+              <Text style={{ fontSize: 13, color: '#59697d' }}>
                 {row
                   ? row.name + ' · PM2.5 ' + row.pm25.toFixed(1) + ' µg/m³'
-                  : 'เลือกพื้นที่เพื่อคำนวณ'}
+                  : 'รอข้อมูลพื้นที่เพื่อคำนวณ'}
               </Text>
               <Field number label="น้ำหนัก (กก.)" value={kg} set={setKg} />
               <Field

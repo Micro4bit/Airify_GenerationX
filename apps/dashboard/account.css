@@ -159,3 +159,24 @@ body:has(#account:not([hidden])){background:#f3f5fa}
   background:#f3f5fa;color:#5334da;font-size:14px;font-weight:600;
 }
 #account .account-link:hover{background:#eceaff}
+
+@media (min-width: 761px) {
+  #account .account-stack {
+    width: min(960px, 100%);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 18px;
+  }
+  #account .account-stack > .account-panel:first-child {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  #account .account-stack > .account-panel:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  #account .account-stack > .account-panel:nth-child(3) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}

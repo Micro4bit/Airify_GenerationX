@@ -264,7 +264,7 @@ export default function LoginPage({ onBack, onLoginSuccess }) {
               {step === 'otp' && (codeSent ? t('ยืนยันการลงทะเบียน','Verify your registration') : t('ส่งรหัสไม่ได้','Verification unavailable'))}
             </h1>
             <p>
-              {step === 'identifier' && (validIdentifier ? t("กรอกรหัสผ่านเพื่อดำเนินการต่อ", "Enter your password to continue") : t("กรอกอีเมลของคุณ", "Enter your email or phone number"))}
+              {step === 'identifier' && (validIdentifier ? t("กรอกรหัสผ่านเพื่อดำเนินการต่อ", "Enter your password to continue") : t("กรอกอีเมลหรือเบอร์โทรศัพท์ของคุณ", "Enter your email or phone number"))}
               {step === 'otp' && (
                 <>{codeSent ? t("กรอกรหัส 6 หลักที่ส่งไปยัง ", "Enter the six-digit code sent to ") : t("ไม่ได้ส่งรหัสยืนยัน ระบบยืนยันตัวตนยังไม่พร้อมใช้งานสำหรับ ", "No code sent. Verification is unavailable for ")}<strong>{displayTarget}</strong>
                 </>
@@ -296,7 +296,7 @@ export default function LoginPage({ onBack, onLoginSuccess }) {
                     id="email-or-number"
                     type="text"
                     autoComplete={'username'}
-                    placeholder={t("อีเมล", "Email")}
+                    placeholder={t("อีเมลหรือเบอร์โทรศัพท์", "Email or phone number")}
                     aria-label={t("อีเมล", "Email")}
                     autoCapitalize="none"
                     spellCheck={false}

@@ -580,7 +580,7 @@ function Dashboard({
                           {a.name}
                         </Text>
                         <Text style={{ fontSize: 12, color: '#59697d' }}>
-                          {a.count===0?'ไม่มีค่าในรอบนี้':a.pm25.toFixed(1)+' µg/m³'+(a.count?' · เฉลี่ย 24 ชม. '+a.count+' สถานี':' · กริดกรุงเทพฯ')}
+                          {a.count===0?'ไม่มีข้อมูลสถานีรอบนี้':a.pm25.toFixed(1)+' µg/m³'+(a.count?' · เฉลี่ย 24 ชม. '+a.count+' สถานี':' · กริดกรุงเทพฯ')}
                         </Text>
                       </View>
                       <Text
@@ -595,6 +595,7 @@ function Dashboard({
                     </Pressable>
                   )
                 })}</ScrollView>
+                {selectedArea?.count===0 && <Text accessibilityLiveRegion="polite" style={{color: '#59697d', lineHeight: 22}}>ไม่มีสถานีตรวจวัดคุณภาพอากาศในพื้นที่ที่รายงานค่าในรอบนี้</Text>}
                 {selectedArea?.count===0&&<Field number label="กรอกค่าฝุ่นเฉลี่ย 24 ชม. ที่วัดได้เอง (µg/m³)" value={manual} set={setManual}/>}
               </View>
             </View>

@@ -337,6 +337,9 @@ $('manual').oninput=render
 function selectedArea(){
   const r=results[place.selectedIndex]
   const manual=r?.status==='missing'
+  $('station-gap').hidden=!manual
+  if (!manual || $('manual').dataset.area !== r.id) $('manual').value=''
+  $('manual').dataset.area=r?.id||''
   $('manual-wrap').hidden=!manual
   $('manual').required=manual
   $('manual').disabled=!manual
@@ -419,7 +422,7 @@ async function load() {
     results=[...(prov.value?.results||[]).sort((a,b)=>a.name.localeCompare(b.name,'th')),...(grid.value?.results||[]).filter(r=>r.status==='ok')].map(r=>({...r,at:r.id.startsWith('th-')?prov.value.observedAt:grid.value.observedAt}))
     const id=place.value||preferred||'th-10'
     const previous=place.value
-    place.replaceChildren(...results.map(r=>new Option(r.name+(r.count===undefined?' · กรุงเทพฯ':r.count?' · เฉลี่ย 24 ชม. จาก '+r.count+' สถานี':' · ไม่มีสถานีในรอบนี้'),r.id,false,r.id===id)))
+    place.replaceChildren(...results.map(r=>new Option(r.name+(r.count===undefined?' · กรุงเทพฯ':r.count?' · เฉลี่ย 24 ชม. จาก '+r.count+' สถานี':' · ไม่มีข้อมูลสถานีรอบนี้'),r.id,false,r.id===id)))
     if (previous && previous!==place.value) place.selectedIndex=-1
     render()
   } catch {

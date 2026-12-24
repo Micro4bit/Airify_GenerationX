@@ -538,7 +538,7 @@ function toggleSettings(open) {
   settings.setAttribute('aria-expanded', String(open))
   menu.hidden = !open
 }
-settings.onclick = () => toggleSettings(menu.hidden)
+if (settings && menu) settings.onclick = () => toggleSettings(menu.hidden)
 $('account-link').addEventListener('click', () => toggleSettings(false))
 document.addEventListener('pointerdown', event => {
   if (!event.target.closest('.preferences')) toggleSettings(false)
@@ -547,14 +547,14 @@ document.addEventListener('focusin', event => {
   if (!event.target.closest('.preferences')) toggleSettings(false)
 })
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !menu.hidden) {
+  if (event.key === 'Escape' && menu && !menu.hidden) {
     toggleSettings(false)
     if (settings) settings.focus()
   }
 })
 try {
   if (localStorage.getItem('airify.initialView') === 'estimate') {
-    initialView.value = 'estimate'
+    if (initialView) initialView.value = 'estimate'
     setView('estimate')
   }
 } catch {}

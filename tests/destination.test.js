@@ -18,3 +18,14 @@ test('all provinces selectable, missing readings never become zero',()=>{
   assert.equal(destination(rows,'เชียงใหม่','',100).value,'—')
   assert.equal(destination(rows,'','th-50',100).title,'เชียงใหม่')
 })
+
+test('province viewport never becomes a selected point and coordinate input is bounded',async()=>{
+  const {focusPoint}=await import('../apps/shared/destination.js')
+  for(const t of tiles){
+    const center=focusPoint('',t.id)
+    assert.equal(center.pin,false)
+    assert.ok(center.lat>5&&center.lat<21&&center.lng>97&&center.lng<106)
+  }
+  assert.deepEqual(focusPoint('13.721959, 100.454156','th-10'),{type:'focus',pin:true,lat:13.721959,lng:100.454156})
+  for(const invalid of ['12..5,100','91,100','13,181'])assert.equal(focusPoint(invalid,'th-10'),null)
+})

@@ -13,6 +13,8 @@ import { engineView } from './services/engine-view.js'
 import { trialAccounts } from './services/trial.js'
 import { areaCache, acceptsGzip } from './services/area-cache.js'
 const SHARED_ASSETS = new Map([
+  ['/picker.html',['text/html; charset=utf-8',resolve('apps/dashboard/picker.html')]],
+  ['/picker.js',['text/javascript',resolve('apps/dashboard/picker.js')]],
   ['/leaflet.js', ['text/javascript', resolve('node_modules/leaflet/dist/leaflet.js')]],
   ['/leaflet.css', ['text/css', resolve('node_modules/leaflet/dist/leaflet.css')]],
   ['/leaflet-LICENSE.txt', ['text/plain', resolve('node_modules/leaflet/LICENSE')]],

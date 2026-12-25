@@ -7,7 +7,7 @@
     <title>การรับสัมผัสฝุ่น · Airify</title>
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/account.css?v=20261225summary1" />
-    <link rel="stylesheet" href="/dashboard.css?v=map1" />
+    <link rel="stylesheet" href="/dashboard.css?v=osm2" />
   </head>
   <body hidden>
   <header class="user rail">
@@ -32,9 +32,9 @@
           <p id="map-detail"></p>
           <small id="map-at"></small>
         </article>
-        <p class="footnote">เลือกจังหวัดบนแผนที่เพื่อดูค่าเฉลี่ย หรือวางพิกัดเพื่อดูค่าประมาณจาก CoreEngine ในพื้นที่ที่รองรับ</p>
+        <p class="footnote">แตะแผนที่หรือลากหมุดเพื่อดูค่าฝุ่นใกล้จุดหมาย · ค้นหาจังหวัดเพื่อดูค่าเฉลี่ยทั้งจังหวัด</p>
       </div>
-      <div class="map-board"><svg id="map-tiles" viewBox="0 0 342 636" aria-label="แผนผัง 77 จังหวัด"></svg><p id="map-key" class="footnote"></p></div>
+      <iframe id="street-picker" title="เลือกจุดหมายบน OpenStreetMap"></iframe>
     </section>
     <div id="overview" data-view="station">
       <div class="welcome">
@@ -322,7 +322,7 @@
       <p role="alert" id="policy-error"></p><button id="accept">ดำเนินการต่อ</button>
     </form>
   </dialog>
-  <script type="module" src="/app.js?v=map1"></script>
+  <script type="module" src="/app.js?v=osm2"></script>
 
   </body>
 </html>

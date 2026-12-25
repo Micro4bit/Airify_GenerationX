@@ -197,7 +197,6 @@ function Dashboard({
   user: Profile
   update: (u: Profile | null) => void
 }) {
-  const page=useRef<React.ComponentRef<typeof ScrollView>>(null)
   const [tab, setTab] = useState(0),
     [nickname, setNickname] = useState(user.nickname),
     [kg, setKg] = useState(String(user.weight_kg??'')),
@@ -422,7 +421,6 @@ function Dashboard({
   return (
     <>
       <ScrollView
-        ref={page}
         key={tab}
         contentContainerStyle={s.content}
         keyboardShouldPersistTaps="handled"
@@ -435,7 +433,7 @@ function Dashboard({
         </Text>
         {!user.terms || tab === 2 ? (
           profile
-        ) : tab === 3 ? <DestinationMap rows={areas} onSelect={()=>page.current?.scrollTo({y:0})}/> : tab === 1 ? (
+        ) : tab === 3 ? <DestinationMap rows={areas}/> : tab === 1 ? (
           <Timeline
             entries={entries}
             consented={!!user.timeline}

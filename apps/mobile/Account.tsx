@@ -111,10 +111,11 @@ export function AccountSettings({
   onPreference?:(value:NonNullable<import('./hostatom').Profile['prefs']>)=>void
   timeline?:boolean
   manageTimeline?:()=>void
-  onSaveProfile?: (name: string, weightKg: string,phone:string) => Promise<void> | void
+  onSaveProfile?: (name: string, weightKg: string,phone:string,originalWeight:number) => Promise<void> | void
   onLogout: () => void
 }) {
   const allowProcessing=!!timeline, allowLocation=!!prefs?.gps,areaAlerts=!!prefs?.areaAlerts,riskAlerts=!!prefs?.riskAlerts
+  const [originalWeight,setOriginalWeight] = useState(0)
   const [editingProfile, setEditingProfile] = useState(false)
   const [displayName, setDisplayName] = useState(
     initialDisplayName || 'ผู้ใช้งาน Airify',
@@ -160,7 +161,7 @@ export function AccountSettings({
 
         <View style={s.infoRow}>
           <Text style={s.settingLabel}>น้ำหนักตัว</Text>
-          <Text style={s.infoValue}>{weightKg} กก.</Text>
+          <Text style={s.infoValue}>{initialWeightKg} กก.</Text>
         </View>
 
         {editingProfile ? (
@@ -183,9 +184,9 @@ export function AccountSettings({
             <TextInput placeholder="เบอร์โทรศัพท์สำหรับติดต่อ" keyboardType="phone-pad" style={s.input} value={phone} onChangeText={setPhone}/>
             <Action
               label="บันทึกข้อมูลส่วนตัว"
-              disabled={false}
+              disabled={!weightKg.trim()}
               onPress={async () => {
-                await onSaveProfile?.(displayName.trim(), weightKg.trim(),phone.replace(/[\s()-]/g,''))
+                await onSaveProfile?.(displayName.trim(), weightKg.trim(),phone.replace(/[\s()-]/g,''),originalWeight)
                 setEditingProfile(false)
               }}
             />
@@ -195,7 +196,7 @@ export function AccountSettings({
             label="แก้ไขข้อมูลส่วนตัว"
             disabled={false}
             secondary
-            onPress={() => setEditingProfile(true)}
+            onPress={() => {setOriginalWeight(Number(initialWeightKg || 0));setEditingProfile(true)}}
           />
         )}
 

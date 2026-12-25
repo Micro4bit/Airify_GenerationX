@@ -18,10 +18,10 @@ type Request = {
   resend: { email: string }
   session: never
   logout: never
-  record: { day:string; start:number;end:number;rate:number;pm25:number }
+  record: { weight_kg:number;day:string; start:number;end:number;rate:number;pm25:number }
   remove: {day:string;uid:string}
   preferences: NonNullable<Profile['prefs']>
-  profile: {nickname:string;weight_kg:number|null;phone?:string}
+  profile: {nickname:string;weight_kg?:number;previous_weight_kg?:number;phone?:string}
   accept: { weight_kg:number;phone?:string;version: 1; confirmed: true; nickname: string }
   allow: { version: 2; confirmed: true }
   withdraw: { version: 1; confirmed: true }
@@ -55,7 +55,7 @@ export async function member<A extends keyof Request>(
     if (!res.ok)
       throw new MemberError(
         res.status,
-        res.status === 429
+        res.status === 412 ? "น้ำหนักในบัญชีเปลี่ยนแล้ว กรุณาตรวจสอบอีกครั้ง" : res.status === 429
           ? 'ทำรายการบ่อยเกินไป กรุณารอ 10 นาที'
           : res.status === 409
             ? action==='record'||action==='remove'?'ตรวจสอบวันและช่วงเวลาที่ซ้อนกัน':'มีบัญชีนี้แล้ว กรุณาเข้าสู่ระบบ'

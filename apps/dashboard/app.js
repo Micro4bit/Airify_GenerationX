@@ -50,9 +50,15 @@ async function member(action, fields={}) {
   return result.json()
 }
 const bodyKey = 'airify.measurements'
+let accountWeight = 0
+let originalWeight = 0
 function applyWeight(weight) {
-  const w = weight === null || weight === undefined ? '' : String(weight)
-  $('profile-weight').value = $('first-weight').value = $('kg').value = $('kg').defaultValue = w
+  const next = Number(weight)
+  const changed = next !== accountWeight
+  accountWeight = next
+  $('kg').textContent = next ? next + ' กก.' : 'ยังไม่ได้ระบุ'
+  if (!dialog.open) $('first-weight').value = next || ''
+  if (changed && results.length) render()
 }
 let accountProfile
 const editor=$('body-profile')
@@ -67,7 +73,8 @@ function showEditor(open) {
   $('account-error').textContent=$('account-status').textContent=''
   emailField.value=accountProfile.email
   $('profile-phone').value=accountProfile.phone||''
-  $('profile-weight').value=accountProfile.weight_kg??''
+  originalWeight=accountWeight
+  $('profile-weight').value=originalWeight||''
   emailField.oninput()
   if(open) emailField.focus()
 }
@@ -81,7 +88,7 @@ emailField.oninput=()=>{
   $('account-status').textContent=''
 }
 function profileError(e){
-  $('account-error').textContent=({403:'รหัสผ่านไม่ถูกต้อง',409:'อีเมลนี้มีบัญชีแล้ว',422:'รหัสไม่ถูกต้องหรือหมดอายุ กรุณาตรวจสอบหรือขอรหัสใหม่',429:'ลองอีกครั้งใน 10 นาที',503:'ส่งอีเมลไม่ได้ กรุณาลองใหม่'})[e.status]||'ทำรายการไม่ได้ กรุณาตรวจสอบข้อมูลอีกครั้ง'
+  $('account-error').textContent=({412:'น้ำหนักในบัญชีเปลี่ยนแล้ว กรุณายกเลิกและเปิดแก้ไขใหม่',403:'รหัสผ่านไม่ถูกต้อง',409:'อีเมลนี้มีบัญชีแล้ว',422:'รหัสไม่ถูกต้องหรือหมดอายุ กรุณาตรวจสอบหรือขอรหัสใหม่',429:'ลองอีกครั้งใน 10 นาที',503:'ส่งอีเมลไม่ได้ กรุณาลองใหม่'})[e.status]||'ทำรายการไม่ได้ กรุณาตรวจสอบข้อมูลอีกครั้ง'
 }
 $('send-code').onclick=async()=>{
   if(!emailField.reportValidity())return
@@ -108,12 +115,12 @@ editor.onsubmit=async event=>{
   }
   $('profile-save').disabled=$('profile-edit').disabled=true
   try{
-    const updated=await member('profile',{phone,email:newEmail(),token:codeField.value,weight_kg:$('profile-weight').valueAsNumber||null})
+    const updated=await member('profile',{phone,email:newEmail(),token:codeField.value,...($('profile-weight').valueAsNumber===originalWeight?{}:{weight_kg:$('profile-weight').valueAsNumber,previous_weight_kg:originalWeight})})
     hydrate(updated)
-    applyWeight(updated.weight_kg)
+
     showEditor(false)
     $('account-status').textContent='บันทึกข้อมูลแล้ว'
-  }catch(e){profileError(e)}
+  }catch(e){if(e.status===412) await refreshSession();profileError(e)}
   finally{$('profile-save').disabled=$('profile-edit').disabled=false}
 }
 const key = 'airify.timeline'
@@ -128,6 +135,7 @@ const prefIds={gps:'pref-gps',areaAlerts:'pref-area-alert',riskAlerts:'pref-risk
 function hydrate(profile) {
   if(profile.id!==owner) return location.reload()
   accountProfile=profile
+  applyWeight(profile.weight_kg)
   $('phone-display').textContent=profile.phone||'ยังไม่ได้ระบุ'
   $('account-description').textContent=profile.email
   $('greeting').textContent = [greeting,profile.nickname].join(' ').trim()
@@ -153,9 +161,7 @@ async function refreshSession(){
     const p=await member('session')
     hydrate(p)
     if(!consentAt && !$('calculator').hidden) showCalculator(false)
-    if($('calculator').hidden && editor.hidden){
-      applyWeight(p.weight_kg)
-    }
+
   }catch{$('account-error').textContent='ซิงก์ไม่ได้ กรุณาโหลดใหม่'}
 }
 document.addEventListener('visibilitychange',refreshSession)
@@ -188,6 +194,7 @@ $('setup').onsubmit = async event => {
   try {
     const action=!termsAt?'accept':consentAt?'withdraw':'allow'
     const saved=await member(action,{nickname:$('nickname').value.trim(),weight_kg:!termsAt&&$('first-weight').value.trim()!==''?Number($('first-weight').value.trim()):undefined,version:action==='allow'?2:1,confirmed:true})
+    applyWeight(saved.weight_kg)
     $('pref-pdpa').checked=!!saved.timeline
     $('policy-error').textContent=''
   } catch {
@@ -199,7 +206,6 @@ $('setup').onsubmit = async event => {
   dialog.close()
   if (!termsAt) {
     $('greeting').textContent = [greeting, $('nickname').value.trim()].join(' ').trim()
-    applyWeight($('first-weight').value.trim())
     termsAt = Date.now()
 
     if (pendingCalculator) askPrivacy(true)
@@ -222,7 +228,6 @@ function initialize(profile) {
   termsAt = profile.terms === 1
   consentAt = profile.timeline === 1
   form.reset()
-  applyWeight(profile.weight_kg)
   hydrate(profile)
   const account = location.pathname === '/account'
   $('account').hidden=!account
@@ -230,6 +235,7 @@ function initialize(profile) {
   document.querySelector('.rail').hidden=account
   $('account-description').textContent=profile.email
   document.body.hidden=false
+  if(account && location.hash==='#weight'){showEditor(true);$('profile-weight').focus()}
   if (!termsAt && !account) askPrivacy()
 }
 function resetDay() {
@@ -348,20 +354,20 @@ function renderOverview() {
 function render() {
   const r = selectedArea()
   const ready = freshHour(r?.at) && r?.status === 'ok' && Number.isFinite(r.pm25)
-  form.querySelector('button').disabled = !ready
+  form.querySelector('button').disabled = !ready || !accountWeight
   $('scenario').textContent = ''
   $('result').textContent = '—'
   $('summary').textContent = ready ? r.name + ' · PM2.5 ' + r.pm25.toFixed(2) + ' µg/m³' : 'ยังไม่มีข้อมูลสำหรับพื้นที่นี้'
   renderOverview()
-  if (!ready || !form.checkValidity()) return
+  if (!ready || !accountWeight || !form.checkValidity()) return
   const value = annualScenario(
     r.pm25,
     $('rate').valueAsNumber,
     $('hours').valueAsNumber,
-    $('kg').valueAsNumber,
+    accountWeight,
   )
   $('scenario').textContent =
-    $('kg').value +
+    accountWeight +
     ' กก. · ' +
     $('hours').value +
     ' ชม./วัน · ' +
@@ -380,7 +386,7 @@ form.oninput = () => {
 place.onchange = async () => {
   $('manual').value=''
   render()
-  try {await member('preferences',{area:place.value})} catch {$('time-error').textContent='ซิงก์พื้นที่ไม่ได้'}
+  try {hydrate(await member('preferences',{area:place.value}))} catch {$('time-error').textContent='ซิงก์พื้นที่ไม่ได้'}
 }
 $('manual').oninput=render
 function selectedArea(){
@@ -401,6 +407,11 @@ form.onsubmit = async (e) => {
   try {
     const current=await member('session')
     if(current.id!==owner || !current.timeline) { location.reload();return }
+    if(Number(current.weight_kg)!==accountWeight || !accountWeight){
+      hydrate(current)
+      $('time-error').textContent='น้ำหนักในบัญชีเปลี่ยนแล้ว กรุณาตรวจผลและยืนยันอีกครั้ง'
+      return
+    }
   } catch { $('time-error').textContent='ตรวจสอบบัญชีไม่ได้';return }
   if (!consentAt) return askPrivacy(true)
   if (today() !== day) return resetDay()
@@ -418,9 +429,9 @@ form.onsubmit = async (e) => {
     return
   }
   try {
-    hydrate(await member('record',{day,start,end,rate:$('rate').valueAsNumber,pm25:area.pm25}))
-  } catch {
-    $('time-error').textContent='บันทึกไม่ได้ ตรวจสอบช่วงเวลาที่ซ้อนกันและการเชื่อมต่อ'
+    hydrate(await member('record',{day,start,end,weight_kg:accountWeight,rate:$('rate').valueAsNumber,pm25:area.pm25}))
+  } catch (e) {
+    $('time-error').textContent=e.status===412?'น้ำหนักเปลี่ยนแล้ว กรุณาตรวจผลอีกครั้ง':'บันทึกไม่ได้ ตรวจสอบช่วงเวลาที่ซ้อนกันและการเชื่อมต่อ'
     await refreshSession()
     return
   }

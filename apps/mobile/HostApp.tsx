@@ -242,7 +242,12 @@ function Dashboard({
       await fn()
     } catch (e) {
       if (e instanceof MemberError && e.status === 401) update(null)
-      else setError((e as Error).message)
+      else {
+        if (e instanceof MemberError && e.status === 412) {
+          try { update(await member('session')) } catch { setError('โหลดข้อมูลบัญชีไม่สำเร็จ กรุณาลองอีกครั้ง'); return }
+        }
+        setError((e as Error).message)
+      }
     } finally {
       setBusy(false)
       lock.current = false
@@ -301,7 +306,7 @@ function Dashboard({
   }, [user.terms, refresh])
   const selectedArea=areas.find(r=>r.id===area && Date.now()-r.at<7200000)
   const row=selectedArea?.count===0 ? manual.trim() && Number.isFinite(decimal(manual)) && decimal(manual)>=0 && decimal(manual)<=9999 ? {...selectedArea,pm25:decimal(manual),name:selectedArea.name+' (กรอกเอง)'}:undefined : selectedArea
-  const weight = decimal(kg),
+  const weight = user.terms ? Number(user.weight_kg) : decimal(kg),
     hours = decimal(duration),
     breath = decimal(rate)
   const valid = Number.isFinite(weight) && weight >= 0.1 && weight<=500
@@ -338,7 +343,7 @@ function Dashboard({
     )
       return setError('ตรวจสอบเวลาเริ่มและช่วงเวลาที่ซ้อนกันภายในวัน')
     void run(async()=>{
-      update(await member('record',{day,start:from,end:to,rate:breath,pm25:row.pm25}))
+      update(await member('record',{day,weight_kg:weight,start:from,end:to,rate:breath,pm25:row.pm25}))
       setTab(1)
     })
   }
@@ -362,9 +367,9 @@ function Dashboard({
       initialWeightKg={String(user.weight_kg??'')} initialPhone={user.phone??''}
       prefs={user.prefs} timeline={!!user.timeline} manageTimeline={()=>setTab(1)}
       onPreference={pref=>run(async()=>update(await member('preferences',pref)))}
-      onSaveProfile={(nextName,nextWeight,nextPhone)=>run(async()=>{
-        if((nextWeight && !(decimal(nextWeight)>=0.1 && decimal(nextWeight)<=500))||(nextPhone && !/^\+?[0-9]{8,15}$/.test(nextPhone)))throw Error('ตรวจสอบน้ำหนักและเบอร์โทรศัพท์')
-        update(await member('profile',{nickname:nextName,weight_kg:nextWeight?decimal(nextWeight):null,phone:nextPhone}))
+      onSaveProfile={(nextName,nextWeight,nextPhone,originalWeight)=>run(async()=>{
+        if((!(decimal(nextWeight)>=0.1 && decimal(nextWeight)<=500))||(nextPhone && !/^\+?[0-9]{8,15}$/.test(nextPhone)))throw Error('ตรวจสอบน้ำหนักและเบอร์โทรศัพท์')
+        update(await member('profile',{nickname:nextName,...(decimal(nextWeight)===originalWeight?{}:{weight_kg:decimal(nextWeight),previous_weight_kg:originalWeight}),phone:nextPhone}))
       })}
       onLogout={() =>
         run(async () => {
@@ -604,7 +609,7 @@ function Dashboard({
                   ? row.name + ' · PM2.5 ' + row.pm25.toFixed(1) + ' µg/m³'
                   : 'รอข้อมูลพื้นที่เพื่อคำนวณ'}
               </Text>
-              <Field number label="น้ำหนัก (กก.)" value={kg} set={setKg} />
+              <Pressable accessibilityRole="button" onPress={()=>setTab(2)}><Text style={s.cardTitle}>น้ำหนักจากบัญชี {valid ? weight+" กก." : "ยังไม่ได้ระบุ"} · แก้ไขน้ำหนัก</Text></Pressable>
               <Field
                 number
                 label="เวลาในพื้นที่ (ชม.)"

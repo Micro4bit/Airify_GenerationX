@@ -32,6 +32,9 @@ const SHARED_ASSETS = new Map([
     ['text/javascript; charset=utf-8', resolve('apps/shared/snapshot.js')],
   ],
   [
+    '/destination.js', ['text/javascript; charset=utf-8', resolve('apps/shared/destination.js')],
+  ],
+  [
     '/dose.js',
     ['text/javascript; charset=utf-8', resolve('apps/shared/dose.js')],
   ],

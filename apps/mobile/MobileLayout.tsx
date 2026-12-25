@@ -3,6 +3,10 @@ import Svg, { Circle, Path } from 'react-native-svg'
 export function TabIcon({ index, active }: { index: number; active: boolean }) {
   const color = active ? '#111827' : '#6b7280'
   const strokeWidth = active ? 2.1 : 1.85
+  if (index === 3) return <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth}>
+    <Path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0Z"/>
+    <Circle cx={12} cy={10} r={3}/>
+  </Svg>
   if (index === 0) {
     return (
       <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
@@ -197,11 +201,12 @@ export const s = StyleSheet.create({
     gap: 8,
   },
   tab: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     height: 44,
-    minWidth: 54,
+    minWidth: 44,
     paddingHorizontal: 14,
     borderRadius: 999,
     gap: 8,

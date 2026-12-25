@@ -31,7 +31,7 @@ export function packageSite(folder) {
   copy('apps/dashboard/index.html','dashboard.html')
   for (const file of ['app.js','dashboard.css','account.css','style.css'])
     copy('apps/dashboard/'+file,'public/'+file)
-  for (const file of ['areas.js','snapshot.js','dose.js'])
+  for (const file of ['areas.js','snapshot.js','dose.js','destination.js'])
     copy('apps/shared/'+file,'public/'+file)
 
 }

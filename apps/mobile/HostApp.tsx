@@ -1,3 +1,4 @@
+import { DestinationMap } from './DestinationMap'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
@@ -196,6 +197,7 @@ function Dashboard({
   user: Profile
   update: (u: Profile | null) => void
 }) {
+  const page=useRef<React.ComponentRef<typeof ScrollView>>(null)
   const [tab, setTab] = useState(0),
     [nickname, setNickname] = useState(user.nickname),
     [kg, setKg] = useState(String(user.weight_kg??'')),
@@ -420,6 +422,7 @@ function Dashboard({
   return (
     <>
       <ScrollView
+        ref={page}
         key={tab}
         contentContainerStyle={s.content}
         keyboardShouldPersistTaps="handled"
@@ -428,11 +431,11 @@ function Dashboard({
           {greetingByHour()}
         </Text>
         <Text style={s.heroTitle}>
-          {['สุขภาพ', 'Timeline', 'บัญชีของคุณ'][tab]}
+          {['สุขภาพ', 'Timeline', 'บัญชีของคุณ','แผนที่ฝุ่น'][tab]}
         </Text>
         {!user.terms || tab === 2 ? (
           profile
-        ) : tab === 1 ? (
+        ) : tab === 3 ? <DestinationMap rows={areas} onSelect={()=>page.current?.scrollTo({y:0})}/> : tab === 1 ? (
           <Timeline
             entries={entries}
             consented={!!user.timeline}
@@ -653,7 +656,7 @@ function Dashboard({
       {!!user.terms && (
         <View style={s.tabsWrap}>
           <View style={s.tabs}>
-            {['สุขภาพ', 'Timeline', 'บัญชี'].map((name, i) => (
+            {['สุขภาพ', 'Timeline', 'บัญชี','แผนที่'].map((name, i) => (
               <Pressable
                 key={name}
                 disabled={busy}
@@ -663,6 +666,7 @@ function Dashboard({
                 onPress={() => {
                   setError('')
                   setTab(i)
+                  if(i===3) void run(refresh)
                 }}
               >
                 <TabIcon index={i} active={tab === i} />

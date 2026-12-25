@@ -7,7 +7,7 @@
     <title>การรับสัมผัสฝุ่น · Airify</title>
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/account.css?v=20261225summary1" />
-    <link rel="stylesheet" href="/dashboard.css?v=20261224profile1" />
+    <link rel="stylesheet" href="/dashboard.css?v=map1" />
   </head>
   <body hidden>
   <header class="user rail">
@@ -15,10 +15,27 @@
     <nav class="user-nav" aria-label="เมนูหลัก">
       <a href="#overview" id="home-link" aria-current="page"><svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart-pulse" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path><path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"></path></svg><span>สรุป</span></a>
       <a href="#calculator" id="calc-link"><svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sliders-horizontal" aria-hidden="true"><path d="M10 5H3"></path><path d="M12 19H3"></path><path d="M14 3v4"></path><path d="M16 17v4"></path><path d="M21 12h-9"></path><path d="M21 19h-5"></path><path d="M21 5h-7"></path><path d="M8 10v4"></path><path d="M8 12H3"></path></svg><span>ประเมินฝุ่น</span></a>
+      <a href="#map" id="map-link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span>แผนที่</span></a>
       <a href="/account" id="account-link"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-settings" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"></path><circle cx="12" cy="12" r="3"></circle></svg><span>ตั้งค่า</span></a>
     </nav>
   </header>
   <main class="user" id="assessment">
+    <section id="map" hidden>
+      <div class="map-info">
+        <h1>แผนที่ฝุ่น</h1>
+        <label for="destination">คุณจะไปที่ไหน?</label>
+        <input id="destination" type="search" autocomplete="off">
+        <div id="map-options"></div>
+        <article aria-live="polite">
+          <h2 id="map-name"></h2>
+          <strong id="map-value"></strong> µg/m³
+          <p id="map-detail"></p>
+          <small id="map-at"></small>
+        </article>
+        <p class="footnote">เลือกจังหวัดบนแผนที่เพื่อดูค่าเฉลี่ย หรือวางพิกัดเพื่อดูค่าประมาณจาก CoreEngine ในพื้นที่ที่รองรับ</p>
+      </div>
+      <div class="map-board"><svg id="map-tiles" viewBox="0 0 342 636" aria-label="แผนผัง 77 จังหวัด"></svg><p id="map-key" class="footnote"></p></div>
+    </section>
     <div id="overview" data-view="station">
       <div class="welcome">
         <div><span id="greeting">สวัสดี</span>
@@ -305,7 +322,7 @@
       <p role="alert" id="policy-error"></p><button id="accept">ดำเนินการต่อ</button>
     </form>
   </dialog>
-  <script type="module" src="/app.js?v=20261225weight1"></script>
+  <script type="module" src="/app.js?v=map1"></script>
 
   </body>
 </html>

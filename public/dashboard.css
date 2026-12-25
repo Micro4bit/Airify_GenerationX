@@ -264,14 +264,13 @@ body:has(#assessment:not([hidden])) {--primary:#6242f5;--ink:#172233;min-height:
 #destination{margin:6px 0;width:100%;font-size:16px;border:1px solid #dde3ed;background:white;padding:14px}
 #map-options{max-width:100%;display:flex;gap:6px;overflow:auto}
 #map-options button{flex:none;width:auto;padding:6px 12px;font-size:14px}
-#map article,.map-board{background:white;border-radius:24px;padding:20px;margin-top:12px}
+#map article{background:white;border-radius:24px;padding:20px;margin-top:12px}
 #map h2,#map p{margin:6px 0}
 #map-value{font-size:46px;line-height:1.25;color:#5036ce}
 #map-at{color:#55647a}
-#map-tiles{display:block;width:100%;max-height:65vh}
-#map-tiles g{cursor:pointer}
-#map-tiles text{font-size:12px;font-weight:600;text-anchor:middle;fill:#172233}
-#map-tiles g:is(:hover,:focus-visible,[aria-pressed=true]) path{stroke:#5036ce;stroke-width:2.5}
+#street-picker{width:100%;height:clamp(320px,51dvh,650px);border:none;border-radius:22px;background:#edf1f6}
+@media(max-width:759px){#street-picker{height:clamp(300px,calc(100dvh - 448px),480px)}#map{gap:10px}#map article{padding:12px 16px}#map-value{font-size:32px}#map h2{font-size:18px}#map h1{margin:0;font-size:24px}}
+@media(min-width:760px){#street-picker{height:68vh}}
 @media(min-width:760px){#map{grid-template-columns:1fr 1fr}.map-info{min-width:0;position:sticky;top:100px}}
 
-.map-info,.map-board{min-width:0}
+.map-info{min-width:0}

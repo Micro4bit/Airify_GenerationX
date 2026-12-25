@@ -678,16 +678,16 @@ member('session').then(initialize).catch(()=>{
   document.body.replaceChildren('เชื่อมต่อบัญชีไม่ได้ กรุณาโหลดหน้าใหม่')
 })
 
-import {destination,hex,hint,legend} from '/destination.js'
+import {destination,focusPoint,hint} from '/destination.js?v=osm2'
 const searchMap=$('destination')
 searchMap.placeholder=hint
-$('map-key').textContent=legend
+const picker=$('street-picker')
 let selectedMap='th-10'
 function selectMap(id){
   selectedMap=id
   searchMap.value=''
   drawMap()
-  if(innerWidth<760) window.scrollTo(0,0)
+  focusMap()
 }
 function drawMap(){
   if($('map').hidden)return
@@ -702,34 +702,25 @@ function drawMap(){
     b.onclick=()=>selectMap(t.id)
     return b
   }))
-  for(const t of data.cells){
-    let g=$('map-'+t.id)
-    if(!g){
-      const svg=tag=>document.createElementNS('http://www.w3.org/2000/svg',tag)
-      g=svg('g')
-      g.id='map-'+t.id
-      g.setAttribute('transform','translate('+t.x+' '+t.y+')')
-      g.setAttribute('role','button')
-      g.setAttribute('aria-label',t.name)
-      g.setAttribute('tabindex','0')
-      const path=svg('path'),label=svg('text')
-      path.setAttribute('d',hex)
-      label.textContent=t.short
-      label.setAttribute('y','4')
-      g.append(path,label)
-      g.onclick=()=>selectMap(t.id)
-      g.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();selectMap(t.id)}}
-      $('map-tiles').append(g)
-    }
-    g.setAttribute('aria-pressed',String(t.active))
-    g.firstChild.setAttribute('fill',t.fill)
-  }
 }
-searchMap.oninput=drawMap
+function focusMap(){
+  const target=focusPoint(searchMap.value,selectedMap)
+  if(target)picker.contentWindow.postMessage(target,location.origin)
+}
+window.addEventListener('message',e=>{
+  if(e.source!==picker.contentWindow||e.origin!==location.origin)return
+  if(e.data?.type==='ready')return focusMap()
+  const {type,lat,lng}=e.data||{}
+  if(type!=='pin'||!Number.isFinite(lat)||!Number.isFinite(lng))return
+  searchMap.value=lat.toFixed(6)+', '+lng.toFixed(6)
+  drawMap()
+})
+searchMap.oninput=()=>{drawMap();focusMap()}
 $('map-link').onclick=e=>{
   e.preventDefault()
   $('overview').hidden=$('calculator').hidden=true
   $('map').hidden=false
+  if(!picker.hasAttribute('src'))picker.src='/picker.html?v=osm2'
   for(const link of document.querySelectorAll('.rail nav a'))link.setAttribute('aria-current',link.id==='map-link'?'page':'false')
   drawMap()
   window.scrollTo(0,0)

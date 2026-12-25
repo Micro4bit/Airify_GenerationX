@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="th"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
+<title>เลือกจุดหมายบนแผนที่ Airify</title>
+<link rel="stylesheet" href="/leaflet.css">
+<style>
+body{margin:0}#street{height:100dvh;background:#edf1f6}
+.pin{background:#5837e8;border:3px solid white;box-sizing:border-box;border-radius:50% 50% 50% 0;transform:rotate(-45deg);width:30px;height:30px;box-shadow:0 2px 7px #25205355}
+.pin:after{content:"";position:absolute;inset:7px;border-radius:50%;background:white}
+#offline{position:absolute;top:6px;left:52px;right:6px;background:white;padding:6px;z-index:999;font:14px sans-serif}
+</style></head><body>
+<div id="street" aria-label="แตะแผนที่เพื่อปักหมุด"></div>
+<div id="offline" hidden>โหลดแผนที่บางส่วนไม่ได้ ลองซูมหรือเลื่อนอีกครั้ง</div>
+<script src="/leaflet.js"></script><script src="/picker.js"></script>
+</body></html>

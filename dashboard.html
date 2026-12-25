@@ -162,15 +162,7 @@
         <label hidden id="manual-wrap">กรอกค่าฝุ่นเฉลี่ย 24 ชม. ที่วัดได้เอง (µg/m³)<input id="manual" type="number" min="0" max="9999" step="0.1"></label>
         <p class="meta" id="status"></p><p class="meta" id="summary"></p>
 
-          <label
-            >น้ำหนักตัว (กก.)<input
-              type="number"
-              id="kg"
-              placeholder="น้ำหนักของคุณ"
-              min="0.1"
-              step="any"
-              required
-          /></label>
+          <div>น้ำหนักจากบัญชี <strong id="kg"></strong> · <a href="/account#weight">แก้ไขน้ำหนัก</a></div>
           <label
             >เวลาเริ่มวันนี้ (เวลาไทย)<input type="time" id="start-time" required /></label>
           <label>ระยะเวลา (ชั่วโมง)<input
@@ -228,7 +220,7 @@
             <label>รหัสยืนยัน 6 หลัก<input id="profile-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"></label>
           </div>
           <label>เบอร์โทรศัพท์สำหรับติดต่อ<input id="profile-phone" type="tel" autocomplete="tel" maxlength="24" placeholder="ไม่บังคับ"></label>
-          <label>น้ำหนัก (กก.)<input type="number" inputmode="decimal" id="profile-weight" min="0.1" max="500" step="0.01"></label>
+          <label>น้ำหนัก (กก.)<input type="number" inputmode="decimal" id="profile-weight" required min="0.1" max="500" step="0.01"></label>
           <button id="profile-save">บันทึกข้อมูล</button>
         </form>
         <p id="account-status" role="status"></p>
@@ -293,7 +285,7 @@
         <label>ชื่อเล่น (ไม่บังคับ)<input type="text" id="nickname" maxlength="24" autocomplete="off" placeholder="อยากให้เราเรียกคุณว่าอะไร"></label>
         <p>ชื่อเล่นเก็บในบัญชีเพื่อใช้ทักทายคุณ</p>
         <div class="measurements" style="grid-template-columns:1fr">
-          <label>น้ำหนัก (กก.)<input type="number" inputmode="decimal" id="first-weight" required min="0.1" max="500" step="0.1" placeholder="เช่น 65"></label>
+          <label>น้ำหนัก (กก.)<input type="number" inputmode="decimal" id="first-weight" required min="0.1" max="500" step="0.01" placeholder="เช่น 65"></label>
         </div>
 
         <p>Airify เก็บอีเมล ชื่อเล่น น้ำหนัก และประวัติการยอมรับไว้กับบัญชีในฐานข้อมูล จนกว่าจะลบบัญชี</p><details><summary>ข้อตกลงการใช้งาน</summary>
@@ -313,7 +305,7 @@
       <p role="alert" id="policy-error"></p><button id="accept">ดำเนินการต่อ</button>
     </form>
   </dialog>
-  <script type="module" src="/app.js?v=20261224profile1"></script>
+  <script type="module" src="/app.js?v=20261225weight1"></script>
 
   </body>
 </html>

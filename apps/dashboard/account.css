@@ -87,7 +87,7 @@ body {
 
 /* Match Airify mobile app 3-section account UI */
 body:has(#account:not([hidden])){background:#f3f5fa}
-#account{padding:28px 16px 64px;min-height:100dvh;display:grid;justify-items:center;align-content:start}
+#account:not([hidden]){padding:28px 16px 64px;min-height:100dvh;display:grid;justify-items:center;align-content:start}
 #account .account-stack{width:min(460px,100%);display:grid;gap:14px}
 #account .account-panel{
   width:100%;background:#ffffff;border:0;border-radius:24px;
